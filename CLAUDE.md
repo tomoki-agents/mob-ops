@@ -6,7 +6,8 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 
 ## Where things stand
 
-- **Designed, not built:** the agents, recipes, threads, Coach, and chat page. No model runs yet.
+- **Designed, not built:** the agents, recipes, threads, Coach, and chat page.
+- **Tested:** two local models on made-up receipts. See the [results](practice/README.md).
 - **Built and tested:** the receipt [filing tools](docs/filing-tools.md) in `runners/`, which the Driver will use later.
 - **Next:** step 1 of the [build order](docs/design.md#build-order).
 
@@ -17,6 +18,7 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 | Folder | Holds |
 |---|---|
 | `docs/` | Design and tool reference |
+| `practice/` | Made-up receipts, answers, and the model test |
 | `skills/` | One strict scope per role: Navigator, Scout, Critic, Driver, Coach |
 | `policies/` | Guardrails, how agents talk to the user, and the filing record format |
 | `runners/`, `tests/`, `fixtures/`, `beads/` | Filing tools with their tests and made-up examples |

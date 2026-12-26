@@ -22,7 +22,7 @@
 |    +--> DRIVER   does the work      the only writer   |
 |    +--> CRITIC   checks the result  read-only         |
 |    |                                                  |
-|    |    roles share ONE local model, taking turns     |
+|    |    one model loaded at a time, taking turns      |
 |    v                                                  |
 |  SKILLS:  NAS filing | Reolink | Homelab | ...        |
 |                                                       |
@@ -96,10 +96,10 @@ A **recipe** is a short, saved list of steps for a job we already understand. Th
 
 **Less hallucination**
 
-- **Show the proof.** Every fact points to where it was seen. No proof means "unknown".
+- **Show the proof.** Every fact points to where it was seen. No proof means "unknown". This is not enough alone: in our first test a model invented its proof too.
 - **"Unknown" is a good answer.** The form always allows it, and practice scores count a wrong guess as worse than asking.
 - **Code checks what it can.** Dates, totals, paths, and copies are never taken on the model's word.
-- **A blind second look.** The Critic reads the key facts before it sees the Scout's answer.
+- **A blind second look, by a different model.** The Critic reads the key facts without seeing the Scout's answer.
 
 ```text
 Scout reads alone       Critic reads alone
@@ -190,23 +190,20 @@ The full rules are in [guardrails](../policies/guardrails.md), with one strict s
 
 - **The NAS enforces it too.** The agent signs in with its own NAS account that can reach only its folder.
 
-## Choosing the model
+## The models
 
-Sizes are downloads. Each model also needs working memory on top, and macOS keeps some for itself. Plan for about 45GB in total and measure it. All three are recent and efficient: only a small part of the model runs for each word.
+Chosen by the [practice test](../practice/README.md), where they tied on accuracy and made different mistakes.
 
-| Model | Size | Part to play |
+| Model | Part to play | Memory used |
 |---|---|---|
-| Gemma 4 26B | about 18GB | **Baseline.** Reads images, uses tools, leaves room to spare |
-| Qwen3.6 35B | about 23GB | **Auditor to test.** From a different maker, so its mistakes may differ |
-| Qwen4 35B | about 37GB | **Challenger.** Newest, but likely leaves no room for an auditor |
+| **Gemma 4 26B** | Main model: Navigator, Scout, and Coach | 21GB |
+| **Qwen4 35B** | Critic in the Careful lane | 26GB |
 
-All three run in Ollama and accept images. None has been tested on this Mac yet.
-
-**How we choose:** Gemma and Qwen4 read the same practice receipts. The most accurate wins, and a wrong guess counts worse than "unknown". If they are close, the faster one wins. If still close, Gemma wins because it leaves room for the auditor.
+Together they need about 47GB, which is too tight to keep both loaded. Swapping took about 3 seconds, so we swap.
 
 **Saving resources**
 
-- Keep one model loaded. Bring in the auditor for a batch, not for each receipt.
+- Keep one model loaded. When several receipts are waiting, read them all with one model, then swap.
 - One job at a time. Your messages go first; camera and log summaries wait for quiet hours.
 - Unload the model when it is idle.
 
@@ -260,11 +257,7 @@ Practice examples include things it should refuse, such as a photo that is not a
 
 **Experiment #1: does the mob beat one agent?** One agent does the whole job alone. The mob must be more accurate by enough to justify its extra tokens.
 
-**Experiment #2: is a second model worth it?**
-
-- **A:** the chosen model reads twice, separately.
-- **B:** the chosen model reads once, then Qwen3.6 reads as auditor. If Qwen4 is chosen, Gemma is the auditor instead.
-- **Keep B only if** it catches more real mistakes without many false alarms, and the wait is acceptable. Use it where mistakes are costly, such as tax receipts.
+**Experiment #2: is a second model worth it?** Early answer: yes. On ten practice receipts, the two models disagreed in exactly the two places where one was wrong. Next, repeat it with harder, real photos.
 
 ## Use cases
 
@@ -283,7 +276,7 @@ The model never adds up money, restarts a service, or installs an update.
 
 ## Build order
 
-1. Compare Gemma and Qwen4 on practice receipts, and keep one. Navigator + Scout + Critic read practice receipts into a thread, with recording on from the first run. Nothing is filed.
+1. ~~Compare models on practice receipts.~~ Done. Navigator + Scout + Critic read practice receipts into a thread, with recording on from the first run. Nothing is filed.
 2. Run experiments #1 and #2.
 3. First Coach retrospective, on the practice runs.
 4. Driver files to the NAS, reusing the code already in this repo.
@@ -298,7 +291,7 @@ The model never adds up money, restarts a service, or installs an update.
 | 1 | Does every request use the whole mob? | No. The lane decides: money is always read twice. |
 | 2 | Does it ask before filing? | Careful lane: yes, every time at first, in one message. Quick lane: no, because the original is kept and a wrong folder is easy to fix. |
 | 3 | How many requests at once? | One. Others wait in line. |
-| 4 | Which local model? | Gemma 4 26B or Qwen4 35B, decided by the practice receipts. |
+| 4 | Which local model? | Gemma 4 26B, with Qwen4 35B as the Critic for money. |
 
 ## Sources
 
