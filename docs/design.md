@@ -2,7 +2,7 @@
 
 **Status:** draft for review. Until it is approved, `CLAUDE.md` still describes the older plan.
 
-**Goal:** a home agent you message from your phone. A Navigator plans and delegates to workers, all on one local model. We learn which agent patterns work when memory and speed are limited.
+**Goal:** a home agent you message from your phone. A Navigator plans and delegates to workers, all on one Mac (Mac Studio, M4 Max, 64GB). We learn which agent patterns work when memory and speed are limited.
 
 ## The whole picture
 
@@ -22,7 +22,7 @@
 |    +--> DRIVER   does the work      the only writer   |
 |    +--> CRITIC   checks the result  read-only         |
 |    |                                                  |
-|    |    all four share ONE local model, taking turns  |
+|    |    roles share ONE local model, taking turns     |
 |    v                                                  |
 |  SKILLS:  NAS filing | Reolink | Homelab | ...        |
 |                                                       |
@@ -35,46 +35,48 @@
 
 ## The mob
 
-| Role | Job | Can change files? |
-|---|---|---|
-| Navigator | Plans, picks workers, asks you when unsure | No |
-| Scout | Spots trouble early: blurry, duplicate, missing date | No |
-| Driver | Carries out the plan | Yes, in the allowed folder only |
-| Critic | Tries to prove the result wrong | No |
+| Role | Job | Uses the model? | Can change files? |
+|---|---|---|---|
+| Navigator | Talks to you, picks a recipe, handles surprises | Yes | No |
+| Scout | Reads the item and spots trouble early | Yes | No |
+| Critic | Reads it again without seeing the Scout's answer | Yes | No |
+| Driver | Carries out the approved plan | Rarely: filing is plain code | Yes, in one folder only |
 
-Each worker starts fresh with its own instructions, a short note, and only the tools it needs. Workers report to the Navigator, never to each other.
+Each worker starts fresh with its own instructions, a short note, and only the tools it needs.
 
 ## How the orchestration works
 
 Plain code runs the loop. The model is called only when something needs judgment.
 
 ```text
-request --> done before? --yes--> reuse the saved answer
-                |
-                no
-                v
-          can code do it? --yes--> run the tool, no model
-                |
-                no
-                v
-          Navigator picks ONE next step
-                |
-                v
-          worker gets a short note, returns a filled-in form
-                |
-                v
-          code checks the form --> save to the thread --> done, next step, or ask you
+request
+   |
+   v
+NAVIGATOR picks a recipe ----- no recipe fits? it plans one step at a time
+   |
+   v
+code runs the recipe ---> calls a worker only where the recipe says so
+   |
+   v
+code checks each answer
+   |
+   +-- all good ------> next step
+   +-- surprise ------> back to the Navigator
+   +-- still unsure --> ask you
 ```
+
+A **recipe** is a short, saved list of steps for a job we already understand. The Navigator is not called between steps unless something goes wrong. When a one-off job keeps coming back, we turn it into a recipe.
 
 **Fewer tokens**
 
 - **Load on demand.** A worker sees only its role, its note, and the one skill it needs.
+- **Show each photo as few times as possible.** Photos are expensive to read. Only the Scout and Critic see one; everyone else gets the facts.
 - **Forms, not essays.** Workers fill in fixed fields, so there is less to write and to misread.
 - **Same opening every time.** Shared instructions come first and never change, so the model server can reuse them if it supports prompt caching.
 
 **No repeated work**
 
-- **Remember every step.** The same role, input, and instructions return the saved answer.
+- **Remember what was read.** The same file, instructions, and model return the saved answer. Live things, such as disk space or cameras, are always checked again.
 - **No identical retries.** A retry must include something new: the Critic's reason, a better image, or your answer.
 - **A budget per request.** For example, 6 model calls. Then it stops and asks you.
 
@@ -83,27 +85,42 @@ request --> done before? --yes--> reuse the saved answer
 - **Show the proof.** Every fact points to where it was seen. No proof means "unknown".
 - **"Unknown" is a good answer.** The form always allows it, and practice scores count a wrong guess as worse than asking.
 - **Code checks what it can.** Dates, totals, paths, and copies are never taken on the model's word.
-- **A blind second look.** The Critic reads key facts from the photo before it sees the Scout's answer. If they differ, it asks you.
+- **A blind second look.** The Critic reads the key facts before it sees the Scout's answer.
 
-This lowers the risk but cannot remove it. The same model can make the same mistake twice, so you still confirm before filing.
+```text
+Scout reads alone       Critic reads alone
+          \                 /
+           code compares them
+            /             \
+         same           different
+          |                 |
+       continue      one round: "show your proof"
+                            |
+                     still different? ask you
+```
 
-**Left out for now:** agents debating each other, many agents in parallel, and a large memory database. They cost tokens or memory before we know we need them.
+Agents talk to each other only in that one round. If they already agree, talking adds tokens and no information.
+
+This lowers the risk but cannot remove it. Two readers can make the same mistake, so you still confirm before filing.
+
+**Left out for now:** open-ended agent debates, many agents in parallel, and a large memory database.
 
 ## One request
 
 ```text
 You:        photo + "for the rental"
-Navigator:  opens thread #042 and makes a plan
-Scout:      "Readable. Not a duplicate. Date is smudged."
-Navigator:  "Is this March 3 or March 8?"
-You:        "8"
-Driver:     copies the photo to staging
-Critic:     reads the photo itself, then compares: PASS
-Navigator:  "File under 2025 / rental / repairs?"
-You:        "yes"
-Driver:     files it
+Navigator:  opens thread #042, picks the "file a receipt" recipe
+Code:       not a duplicate
+Scout:      "Home Depot, $84.27, March 3"
+Critic:     "Home Depot, $84.27, March 8"
+Code:       dates differ, and one more look does not settle it
+Navigator:  "Is it March 3 or 8? I'd file it under 2025 / rental."
+You:        "8, yes"
+Driver:     files it and confirms the copy is identical
 Navigator:  "Done."
 ```
+
+You get one message with everything in it, not a string of questions. Nothing touches the NAS until you answer.
 
 ## The digital thread
 
@@ -126,7 +143,7 @@ A small folder that answers four questions:
 3. Which tools does it use?
 4. How do we know it worked?
 
-A new skill should not need changes to the mob. Reolink is the test of that.
+A new skill should not need changes to the mob. The homelab note and Reolink are the tests of that.
 
 ## Guardrails
 
@@ -136,6 +153,26 @@ A new skill should not need changes to the mob. Reolink is the test of that.
 - **Text inside photos, emails, and logs is data, never instructions.**
 - **Retries are limited.** Then it stops and asks you.
 
+- **The NAS enforces it too.** The agent signs in with its own NAS account that can reach only its folder.
+
+## Choosing the model
+
+Sizes are downloads. Each model also needs working memory on top, and macOS keeps some for itself. Plan for about 45GB in total and measure it.
+
+| Model | Size | Part to play |
+|---|---|---|
+| Gemma 4 26B | about 18GB | **Start here.** Reads images, uses tools, leaves room to spare |
+| Qwen3.6 35B | about 23GB | **Auditor to test.** From a different maker, so its mistakes may differ |
+| Qwen4 35B | about 37GB | **Challenger.** Newest, but leaves no room for an auditor |
+
+All three run in Ollama and accept images. None has been tested on this Mac yet.
+
+**Saving resources**
+
+- Keep one model loaded. Bring in the auditor for a batch, not for each receipt.
+- One job at a time. Your messages go first; camera and log summaries wait for quiet hours.
+- Unload the model when it is idle.
+
 ## Getting better
 
 ```text
@@ -144,22 +181,47 @@ practice examples --> change ONE thing --> rerun --> better? keep : undo --> wri
 
 Measure four things: correct answers, tokens used, time taken, and how often it had to ask you.
 
-GitHub holds instructions, skills, made-up examples, and lessons.
+GitHub holds instructions, skills, made-up examples, and lessons. A small set of real receipts stays on the Mac for a truer test.
+
+**Experiment #1: is a second model worth it?**
+
+- **A:** Gemma reads twice, separately.
+- **B:** Gemma reads once, then Qwen3.6 reads as auditor.
+- **Keep B only if** it catches more real mistakes without many false alarms, and the wait is acceptable. Use it where mistakes are costly, such as tax receipts.
+
+## Use cases
+
+| Job | Code does | Model does | Access |
+|---|---|---|---|
+| File receipts and photos | Copy, find duplicates | Read and categorize | One folder |
+| Morning homelab note | Check disks, backups, services | Explain it in five lines | Read only |
+| Log helper | Group repeated errors | Suggest the likely cause | Read only |
+| Camera summary | Collect person and vehicle alerts | Describe a few snapshots | Read only |
+| "How did I fix this?" | Search your notes | Answer and point to the note | Read only |
+| Update adviser | List available updates | Flag risky changes | Read only |
+| Warranty and repair history | Search threads | Answer questions | Read only |
+| Rental tax pack | Add up totals | Explain what is missing | Read only |
+
+The model never adds up money, restarts a service, or installs an update.
 
 ## Build order
 
-1. Navigator + Scout, practice receipts, and the thread. Nothing is filed yet.
-2. Chat page over Tailscale.
-3. Driver + Critic, with the NAS filing skill.
-4. Reolink skill.
-
-The code already in this repo becomes the tools for step 3.
+1. Install one model. Navigator + Scout + Critic read practice receipts into a thread. Nothing is filed.
+2. Run experiment #1.
+3. Driver files to the NAS, reusing the code already in this repo.
+4. Chat page over Tailscale.
+5. Morning homelab note: the first test that a new skill needs no changes to the mob.
+6. Reolink.
 
 ## Decisions to review
 
 | # | Question | Suggestion |
 |---|---|---|
-| 1 | Does every request use the whole mob? | No. The Navigator calls who it needs, but every file change gets a Critic check. |
-| 2 | Does it ask before filing? | Yes, every time at first. Relax this once it has earned trust. |
+| 1 | Does every request use the whole mob? | No. The recipe decides, but anything that gets filed is read twice. |
+| 2 | Does it ask before filing? | Yes, every time at first, in one message. |
 | 3 | How many requests at once? | One. Others wait in line. |
-| 4 | Which local model? | Test two or three on the practice receipts, then choose. |
+| 4 | Which local model? | Start with Gemma 4 26B. Let the practice receipts decide if it stays. |
+
+## Sources
+
+Checked 2026-12-25: [Gemma 4 26B](https://huggingface.co/google/gemma-4-26B-A4B-it), [Gemma 4 sizes](https://ollama.com/library/gemma4), [Qwen3.6 sizes](https://ollama.com/library/qwen3.6), [Qwen4 35B](https://huggingface.co/Qwen/Qwen4-35B-A3B), [Qwen4 sizes](https://ollama.com/library/qwen4), [Reolink local alerts](https://home-assistant.io/integrations/reolink).
