@@ -14,10 +14,11 @@ import sys
 import uuid
 from pathlib import Path
 
+import critic
+import files
 import lease as leases
 import validate
-
-CHUNK = 1024 * 1024
+from files import CHUNK, hash_file
 
 
 class DriverError(Exception):
@@ -42,15 +43,6 @@ def append_line(file, record):
         os.fsync(handle.fileno())
 
 
-def hash_file(file):
-    digest, size = hashlib.sha256(), 0
-    with open(file, "rb") as handle:
-        for chunk in iter(lambda: handle.read(CHUNK), b""):
-            digest.update(chunk)
-            size += len(chunk)
-    return digest.hexdigest(), size
-
-
 def copy_file(src, temp):
     """Copy to a new file, flush it, and return the hash of what was read."""
     digest = hashlib.sha256()
@@ -64,11 +56,10 @@ def copy_file(src, temp):
 
 
 def inside(root, folder, relative):
-    """Resolve symlinks and '..', then require the result to be under root/folder."""
-    resolved = (root / relative).resolve()
-    if root / folder not in resolved.parents:
-        raise AttemptFailed("path_denied", f"{validate.show(relative)} is outside {folder}/")
-    return resolved
+    try:
+        return files.inside(root, folder, relative)
+    except files.PathDenied as exc:
+        raise AttemptFailed("path_denied", str(exc)) from exc
 
 
 def read_records(run_dir, name, fields):
@@ -97,6 +88,11 @@ def read_verdict(run_dir, bead_id, attempt):
     if len(sections) != 1 or len(dict(sections[0])) != len(sections[0]):
         raise DriverError("critic.md needs exactly one clear section for this bead and attempt")
     return dict(sections[0])
+
+
+def failed_checks(root, run_dir, bead_id, attempt):
+    results = critic.check(root, run_dir, bead_id, attempt)
+    return [f"{name}: {problem}" for name, found in results.items() for problem in found]
 
 
 def failures(run_dir, bead_id):
@@ -174,9 +170,13 @@ def archive(nas_root, run_dir, owner, epoch, bead_id, attempt,
     with logging_failure(run_dir, bead_id, attempt, now):
         leases.renew(run_dir, owner, epoch, ttl, now)
         dst = verdict.get("archive_path", "")
-        if not validate.path(dst) or not dst.startswith("archive/"):
-            raise AttemptFailed("path_denied", f"{validate.show(dst)} is not an archive/ path")
         target = inside(root, "archive", dst)
+        # Repeat the Critic's checks: a PASS in critic.md is only text.
+        if critic.read_bead(run_dir, bead_id)[0].get("planned_dst") != dst:
+            raise DriverError("archive_path differs from the bead's planned_dst")
+        problems = failed_checks(root, run_dir, bead_id, attempt)
+        if problems:
+            raise DriverError("PASS contradicts the checks: " + "; ".join(problems))
         origin = inside(root, "staging", staged["dst"])
         # Every run shares archive/, and a run's lease does not cover other runs.
         with leases.locked(run_dir.parent, "archive.lock"):
@@ -212,8 +212,6 @@ def quarantine(nas_root, run_dir, owner, epoch, bead_id, attempt, src=None, sha2
 
 def copy_in(root, run_dir, owner, epoch, bead_id, attempt, action, src, folder, sha256, now):
     """Copy a file from inbox/ into folder, leaving the original alone."""
-    if not validate.path(src) or not src.startswith("inbox/"):
-        raise AttemptFailed("path_denied", f"{validate.show(src)} is not an inbox/ path")
     source = inside(root, "inbox", src)
     if not source.is_file():
         raise DriverError(f"source is missing or not a file: {validate.show(src)}")
@@ -321,7 +319,7 @@ def main(args):
             else:
                 action = stage if opts.command == "stage" else quarantine
                 result = action(*common, opts.src, opts.sha256, **limits)
-    except (DriverError, AttemptFailed, leases.LeaseError, OSError) as exc:
+    except (DriverError, AttemptFailed, critic.CheckError, leases.LeaseError, OSError) as exc:
         print(f"{type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
     print(json.dumps(result))

@@ -55,7 +55,20 @@ class Base(unittest.TestCase):
                 "src": "inbox/scan.pdf", "sha256": SHA, "now": self.clock, **changes}
         return driver.stage(self.nas, self.run_dir, **args)
 
-    def verdict(self, verdict, bead="receipt-1", attempt=1, path="archive/2026/a.pdf"):
+    def bead(self, bead="receipt-1", path="archive/2026/a.pdf", src="inbox/scan.pdf", sha=SHA):
+        folder = self.run_dir / "beads"
+        folder.mkdir(exist_ok=True)
+        (folder / f"{bead}.bead.md").write_text(
+            f"---\nbead_id: {bead}\nrun_id: {self.run_dir.name}\nsource: {src}\n"
+            f"sha256: {sha}\nplanned_dst: {path}\n---\n\n## Facts\n\n"
+            "| Fact | Required | Value | Evidence |\n|---|---|---|---|\n"
+            '| tax_year | yes | 2026 | p1: "01/15/2026" |\n'
+            '| property | yes | property-a | p1, handwritten: "Property A" |\n'
+            '| currency | yes | USD | p1: "USD" |\n'
+            '| total | yes | "-84.27" | p1: "REFUND 84.27" |\n')
+
+    def verdict(self, verdict, bead="receipt-1", attempt=1, path="archive/2026/a.pdf", **source):
+        self.bead(bead, path, **source)
         (self.run_dir / "critic.md").write_text(
             f"# Critic: {bead}, attempt {attempt}\n- verdict: {verdict}\n"
             f"- archive_path: {path}\n- failed_checks:\n- reason: test\n")
@@ -343,7 +356,7 @@ class FinishTest(Base):
                 bead = f"receipt-{number}"
                 (self.nas / "inbox" / f"{number}.pdf").write_bytes(DATA)
                 self.stage(bead_id=bead, src=f"inbox/{number}.pdf")
-                self.verdict("PASS", bead=bead, path=path)
+                self.verdict("PASS", bead=bead, path=path, src=f"inbox/{number}.pdf")
                 self.assertStops("path_denied", driver.archive, bead_id=bead)
 
     def test_archive_never_overwrites(self):
@@ -351,7 +364,10 @@ class FinishTest(Base):
         self.verdict("PASS")
         self.archived.parent.mkdir(parents=True)
         self.archived.write_bytes(b"other")
-        self.assertStops("hash_mismatch", driver.archive)
+        self.assertRefused("holds a different file", driver.archive)
+        # Even if the file appears after the checks, it is not overwritten.
+        with mock.patch.object(driver, "failed_checks", return_value=[]):
+            self.assertStops("hash_mismatch", driver.archive)
         self.assertEqual(self.archived.read_bytes(), b"other")
         self.assertTrue(self.staged.exists())
         self.assertRefused("already failed", driver.archive)
@@ -372,8 +388,24 @@ class FinishTest(Base):
         self.stage()
         self.staged.write_bytes(b"changed")
         self.verdict("PASS")
-        self.assertStops("hash_mismatch", driver.archive)
+        self.assertRefused("staged file is missing or differs", driver.archive)
+        with mock.patch.object(driver, "failed_checks", return_value=[]):
+            self.assertStops("hash_mismatch", driver.archive)
         self.assertFalse(self.archived.exists())
+
+    def test_pass_cannot_override_a_failed_check(self):
+        self.stage()
+        self.verdict("PASS")
+        bead = self.run_dir / "beads" / "receipt-1.bead.md"
+        good = bead.read_text()
+        bead.write_text(good.replace("| USD |", "| null |"))
+        self.assertRefused("currency is missing", driver.archive)
+        bead.write_text(good.replace("archive/2026/a.pdf", "archive/2026/b.pdf"))
+        self.assertRefused("planned_dst", driver.archive)
+        self.assertTrue(self.staged.exists())
+        bead.write_text(good)
+        self.finish(driver.archive)
+        self.assertValid()
 
     def test_crash_after_move_is_recovered(self):
         self.stage()
@@ -406,8 +438,9 @@ class FinishTest(Base):
                 self.acquire()
             data = b"receipt %d" % number
             (self.nas / "inbox" / f"{number}.pdf").write_bytes(data)
-            self.stage(src=f"inbox/{number}.pdf", sha256=hashlib.sha256(data).hexdigest())
-            self.verdict("PASS")
+            source = f"inbox/{number}.pdf", hashlib.sha256(data).hexdigest()
+            self.stage(src=source[0], sha256=source[1])
+            self.verdict("PASS", src=source[0], sha=source[1])
         real, barrier = os.rename, threading.Barrier(2)
 
         def slow(src, dst):
