@@ -68,15 +68,16 @@ class WatchTest(unittest.TestCase):
             done = '{"what": "finished"}\n'
             for number in ("0001", "0002", "0003", "0005"):    # 0004 belongs to another session
                 current.add("thread", number)
-                write(number, done)
+                if number != "0003":                           # its log was deleted
+                    write(number, done)
             current.add("thread", "0006")
             write("0006", '{"what": "a"}\n{"wh')               # half-written, then it crashes
             later = iter([lambda: write("0006", 'at": "b"}\n'),
                           lambda: (write("0007", done), current.add("thread", "0007"))])
             with mock.patch.object(time, "sleep", lambda _: next(later)()):
                 found = [(n, step["what"]) for n, step in
-                         itertools.islice(watch.steps(current, home / "threads"), 5)]
-        self.assertEqual(found, [("0003", "finished"), ("0005", "finished"), ("0006", "a"), ("0006", "b"),
+                         itertools.islice(watch.steps(current, home / "threads"), 4)]
+        self.assertEqual(found, [("0005", "finished"), ("0006", "a"), ("0006", "b"),
                                  ("0007", "finished")])
 
     @unittest.skipUnless(shutil.which("tmux"), "tmux is not installed")
@@ -131,6 +132,34 @@ class SessionTest(unittest.TestCase):
         self.chat("three", "four", "five")       # closed and resumed in between
         self.assertEqual(self.notes[:3], ["", "- Most recent: Asked: one", "- Earlier: Asked: one\n- Most recent: Asked: two"])
         self.assertEqual(self.notes[4], "- Earlier: Asked: two\n- Earlier: Asked: three\n- Most recent: Asked: four")
+
+    def rolls(self):
+        return [entry["text"] for entry in self.session.history() if entry["who"] == "roll"]
+
+    def test_offer_comes_after_ten_requests(self):
+        screen, _ = self.chat(*"123456789")
+        self.assertNotIn("fresh session", screen)
+        screen, _ = self.chat("10")
+        self.assertEqual((screen.count("fresh session"), self.rolls()), (1, ["offered"]))
+
+    def test_nothing_changes_without_go(self):
+        self.chat(*"123456789", "10")
+        self.chat("/help", "11")                 # after a resume, just keep chatting
+        self.assertEqual((self.rolls(), self.notes[-1].count("Asked")), (["offered"], 3))
+        self.chat("no")                          # the offer is over, so this is an ordinary message
+        self.assertEqual(self.notes[-1].count("Asked"), 3)
+        self.chat(*"3456789")
+        self.assertEqual(self.rolls(), ["offered"])
+        self.chat("20")                          # ten more requests, so it asks again
+        self.assertEqual(self.rolls(), ["offered", "offered"])
+
+    def test_reply_to_the_offer_does_not_reach_the_model(self):
+        for reply, said, saved in (("Go!", "can't open the new session yet", "go"), ("not yet", "carry on", "not yet")):
+            self.chat(*"123456789", "10")
+            asked = len(self.notes)
+            screen, _ = self.chat(reply)
+            self.assertIn(said, screen)
+            self.assertEqual((len(self.notes), self.rolls()[-1]), (asked, saved))
 
     def test_chat_survives_ctrl_c_and_problems(self):
         for problem, said in ((KeyboardInterrupt(), "Stopped."), (session.thread.Busy("I'm busy."), "I'm busy.")):

@@ -137,6 +137,7 @@ class Totals:
 def follow(file, wait=0.2):
     """Yield each line of a growing file, and None whenever there is nothing new. Never ends."""
     while not file.exists():
+        yield None
         time.sleep(wait)
     part = ""
     with open(file, encoding="utf-8") as handle:
@@ -168,7 +169,7 @@ def steps(session, folder):
                 if step["what"] == "finished":
                     break
             elif session.threads()[-1] != entry["text"]:
-                break  # It crashed before finishing, and a newer request has started.
+                break  # It crashed, or its log was deleted, and a newer request has started.
 
 
 def pane(session, folder, role):

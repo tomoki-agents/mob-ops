@@ -8,6 +8,8 @@ from . import color, model, request, thread
 
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,29}")
 REMEMBERED = 3  # how many past requests the Navigator is told about
+ROLL_AFTER = 10  # requests before offering a fresh session, and before offering again
+GO, NOT_YET = {"go", "yes", "y"}, {"no", "n", "not yet"}
 SHOWN = 20      # how much of the old chat to print when coming back
 HELP = "/leave  step away, it keeps running\n/close  shut this session, the chat is saved\n/help   show this"
 
@@ -60,6 +62,18 @@ class Session:
         """Return a short note about the chat. It stays small however long the chat gets."""
         lines = [entry["text"] for entry in self.history() if entry["who"] == "memory"][-REMEMBERED:]
         return format_note(lines)
+
+    def time_to_roll(self):
+        """True once enough requests have passed since the start, or since the last offer."""
+        count = 0
+        for entry in self.history():
+            count = 0 if entry["who"] == "roll" else count + (entry["who"] == "thread")
+        return count >= ROLL_AFTER
+
+    def offer_is_open(self):
+        """True if the user has not replied to the offer yet, even after a close and resume."""
+        history = self.history()
+        return bool(history) and history[-1] == {"who": "roll", "text": "offered"}
 
     def threads(self):
         return [entry["text"] for entry in self.history() if entry["who"] == "thread"]
@@ -116,8 +130,34 @@ def chat(session, leave, close):
             print(HELP + "\n")
         elif len(question) > 2000:
             print("That's a bit long for me. Try a shorter question.\n")
+        elif session.offer_is_open() and question.lower().strip(".! ") in GO | NOT_YET:
+            reply_to_offer(session, question)
         elif question:
             answer(session, question)
+            if session.time_to_roll():
+                offer(session)
+
+
+def tell(session, message):
+    session.add("mob", message)
+    say("mob", message)
+
+
+def offer(session):
+    """Ask about starting fresh. Nothing changes unless the user says go."""
+    tell(session, f"We've covered a lot here, and I only remember the last {REMEMBERED} requests.\n"
+                  "Want to start a fresh session? Say go, or just keep chatting.")
+    session.add("roll", "offered")
+
+
+def reply_to_offer(session, reply):
+    session.add("you", reply)
+    if reply.lower().strip(".! ") in GO:
+        session.add("roll", "go")
+        tell(session, "I can't open the new session yet. That's the next piece to build, so let's carry on here.")
+    else:
+        session.add("roll", "not yet")
+        tell(session, "OK, let's carry on.")
 
 
 def answer(session, question):
@@ -132,6 +172,5 @@ def answer(session, question):
         print()
     except (thread.Busy, model.ModelError) as exc:
         message = str(exc)
-    session.add("mob", message)
     print()
-    say("mob", message)
+    tell(session, message)

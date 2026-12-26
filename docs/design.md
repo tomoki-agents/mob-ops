@@ -282,7 +282,7 @@ The model never adds up money, restarts a service, or installs an update.
    - ~~Named sessions in tmux.~~ Built: `mob-ops rental`, `--close`, `--resume`. The panes only show the logs; agents still pass notes through files.
    - ~~Remember what was said earlier in the chat.~~ Built: only the Navigator sees a short note, and spells out follow-ups for the workers.
    - Rolling, in small slices:
-     1. Notice when a chat has grown too long, and offer to start fresh.
+     1. ~~Notice when it is time, and offer to start fresh.~~ Built. Code offers after 10 requests, because the note only covers the last 3. The prompt itself stays small.
      2. On "go", write a short handoff file, close this session, and open `rental-2`.
      3. In the new session, the Navigator reads the handoff, says the plan back, and asks: go, or re-plan?
    - `--coach`, once there are runs to learn from.
