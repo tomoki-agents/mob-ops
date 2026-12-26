@@ -44,6 +44,51 @@
 
 Each worker starts fresh with its own instructions, a short note, and only the tools it needs. Workers report to the Navigator, never to each other.
 
+## How the orchestration works
+
+Plain code runs the loop. The model is called only when something needs judgment.
+
+```text
+request --> done before? --yes--> reuse the saved answer
+                |
+                no
+                v
+          can code do it? --yes--> run the tool, no model
+                |
+                no
+                v
+          Navigator picks ONE next step
+                |
+                v
+          worker gets a short note, returns a filled-in form
+                |
+                v
+          code checks the form --> save to the thread --> done, next step, or ask you
+```
+
+**Fewer tokens**
+
+- **Load on demand.** A worker sees only its role, its note, and the one skill it needs.
+- **Forms, not essays.** Workers fill in fixed fields, so there is less to write and to misread.
+- **Same opening every time.** Shared instructions come first and never change, so the model server can reuse them if it supports prompt caching.
+
+**No repeated work**
+
+- **Remember every step.** The same role, input, and instructions return the saved answer.
+- **No identical retries.** A retry must include something new: the Critic's reason, a better image, or your answer.
+- **A budget per request.** For example, 6 model calls. Then it stops and asks you.
+
+**Less hallucination**
+
+- **Show the proof.** Every fact points to where it was seen. No proof means "unknown".
+- **"Unknown" is a good answer.** The form always allows it, and practice scores count a wrong guess as worse than asking.
+- **Code checks what it can.** Dates, totals, paths, and copies are never taken on the model's word.
+- **A blind second look.** The Critic reads key facts from the photo before it sees the Scout's answer. If they differ, it asks you.
+
+This lowers the risk but cannot remove it. The same model can make the same mistake twice, so you still confirm before filing.
+
+**Left out for now:** agents debating each other, many agents in parallel, and a large memory database. They cost tokens or memory before we know we need them.
+
 ## One request
 
 ```text
@@ -53,7 +98,7 @@ Scout:      "Readable. Not a duplicate. Date is smudged."
 Navigator:  "Is this March 3 or March 8?"
 You:        "8"
 Driver:     copies the photo to staging
-Critic:     compares the photo with the facts: PASS
+Critic:     reads the photo itself, then compares: PASS
 Navigator:  "File under 2025 / rental / repairs?"
 You:        "yes"
 Driver:     files it
@@ -97,7 +142,7 @@ A new skill should not need changes to the mob. Reolink is the test of that.
 practice examples --> change ONE thing --> rerun --> better? keep : undo --> write the lesson
 ```
 
-Measure three things: correct answers, time taken, and how often it had to ask you.
+Measure four things: correct answers, tokens used, time taken, and how often it had to ask you.
 
 GitHub holds instructions, skills, made-up examples, and lessons.
 
