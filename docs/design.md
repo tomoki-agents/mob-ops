@@ -4,7 +4,40 @@
 
 **Goal:** a home agent you message from your phone. A Navigator plans and delegates to workers, all on one Mac (Mac Studio, M4 Max, 64GB). We learn which agent patterns work when memory and speed are limited.
 
-## The whole picture
+## What runs today
+
+```text
+you type: mob-ops rental
+      |
+      v
+NAVIGATOR    what do you want, and which checks does it need?
+      |
+      +-- not something it can do --> tells you so
+      v
+CODE         reads the real numbers: disk, memory, uptime
+      |
+      v
+SCOUT        writes a short draft  <-----------------+
+      |                                              |
+      v                                              |
+CODE         any invented or mixed-up numbers? --yes-+
+      |                                              |  one more try,
+      v                                              |  with the reasons
+CRITIC       does every line match? --------------no-+
+      |                                              |
+      |                             refused twice: you get the plain numbers
+      v
+DRIVER       saves a report (code, no model)
+      |
+      v
+you get a short answer
+      |
+      +-- after 10 requests --> "start fresh?" --go--> handoff --> rental-2 --> go or re-plan
+```
+
+Every step is recorded in `threads/`. The rest of this page is the plan it is growing into.
+
+## The whole picture: where we are heading
 
 ```text
   PHONE
@@ -41,7 +74,6 @@
 | Scout | Reads the item and spots trouble early | Yes | No |
 | Critic | Reads it again without seeing the Scout's answer | Yes | No |
 | Driver | Carries out the approved plan | Rarely: filing is plain code | Yes, in one folder only |
-
 | Coach | Runs the retrospective: studies finished requests, suggests one improvement | Yes, in quiet hours | No |
 
 Each worker starts fresh with its own instructions, a short note, and only the tools it needs.
