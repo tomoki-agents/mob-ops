@@ -23,7 +23,7 @@ Exit 0 means all passed, 1 means a check failed, and 2 means they could not run 
 | `facts` | Tax year, property, currency, and total are present, well formed, and have page evidence |
 | `paths` | Every path resolves inside its allowed folder, and the source matches the ledger |
 | `hashes` | The original, staged copy, bead, and ledger agree, and this is the newest attempt |
-| `archive_path` | The planned path is free, or already holds the same file |
+| `archive_path` | The planned path is under `archive/<tax_year>/<property>/`, and is free or already holds the same file |
 
 The script checks that evidence is present, not that it is true. That is step 2.
 

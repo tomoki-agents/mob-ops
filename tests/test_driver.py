@@ -55,7 +55,7 @@ class Base(unittest.TestCase):
                 "src": "inbox/scan.pdf", "sha256": SHA, "now": self.clock, **changes}
         return driver.stage(self.nas, self.run_dir, **args)
 
-    def bead(self, bead="receipt-1", path="archive/2026/a.pdf", src="inbox/scan.pdf", sha=SHA):
+    def bead(self, bead="receipt-1", path="archive/2026/property-a/a.pdf", src="inbox/scan.pdf", sha=SHA):
         folder = self.run_dir / "beads"
         folder.mkdir(exist_ok=True)
         (folder / f"{bead}.bead.md").write_text(
@@ -67,7 +67,7 @@ class Base(unittest.TestCase):
             '| currency | yes | USD | p1: "USD" |\n'
             '| total | yes | "-84.27" | p1: "REFUND 84.27" |\n')
 
-    def verdict(self, verdict, bead="receipt-1", attempt=1, path="archive/2026/a.pdf", **source):
+    def verdict(self, verdict, bead="receipt-1", attempt=1, path="archive/2026/property-a/a.pdf", **source):
         self.bead(bead, path, **source)
         (self.run_dir / "critic.md").write_text(
             f"# Critic: {bead}, attempt {attempt}\n- verdict: {verdict}\n"
@@ -303,7 +303,7 @@ class StageTest(Base):
 class FinishTest(Base):
     def setUp(self):
         super().setUp()
-        self.archived = self.nas / "archive" / "2026" / "a.pdf"
+        self.archived = self.nas / "archive" / "2026" / "property-a" / "a.pdf"
         self.quarantined = self.nas / "quarantine" / "run-1" / "scan.pdf"
         self.acquire()
 
@@ -400,7 +400,7 @@ class FinishTest(Base):
         good = bead.read_text()
         bead.write_text(good.replace("| USD |", "| null |"))
         self.assertRefused("currency is missing", driver.archive)
-        bead.write_text(good.replace("archive/2026/a.pdf", "archive/2026/b.pdf"))
+        bead.write_text(good.replace("archive/2026/property-a/a.pdf", "archive/2026/property-a/b.pdf"))
         self.assertRefused("planned_dst", driver.archive)
         self.assertTrue(self.staged.exists())
         bead.write_text(good)

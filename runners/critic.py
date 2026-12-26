@@ -75,6 +75,15 @@ def check_facts(facts):
     return problems
 
 
+def check_layout(facts, planned):
+    """Require archive/<tax_year>/<property>/, once both facts are usable."""
+    year, place = (facts.get(name, ("", ""))[0] for name in ("tax_year", "property"))
+    if not REQUIRED["tax_year"].fullmatch(year) or not REQUIRED["property"].fullmatch(place):
+        return []  # Already reported by check_facts.
+    folder = f"archive/{year}/{place}/"
+    return [] if planned.startswith(folder) else [f"planned archive path is not under {folder}"]
+
+
 def check(nas_root, run_dir, bead_id, attempt):
     """Return {check name: [problems]}. An empty list means the check passed."""
     root, run_dir = Path(nas_root).resolve(), Path(run_dir).resolve()
@@ -85,7 +94,8 @@ def check(nas_root, run_dir, bead_id, attempt):
         if header and header.get(name) != expected:
             problems.append(f"{name} in the bead does not match")
     results = {"bead": problems, "records": validate.validate_run(run_dir),
-               "facts": check_facts(facts), "paths": [], "hashes": [], "archive_path": []}
+               "facts": check_facts(facts), "paths": [], "hashes": [],
+               "archive_path": check_layout(facts, header.get("planned_dst", ""))}
 
     # Damaged records are reported above; here they just mean no usable stage line.
     ledger, errors = validate.read_jsonl(run_dir / "ledger.jsonl", validate.LEDGER, run_dir.name)
@@ -118,14 +128,14 @@ def check(nas_root, run_dir, bead_id, attempt):
         except OSError:
             return False
     archived = "archive" in located and located["archive"].exists()
-    if archived and not matches("archive"):
+    same = archived and matches("archive")
+    if archived and not same:
         results["archive_path"].append("planned archive path holds a different file")
     if "source" in located and not matches("source"):
         results["hashes"].append("inbox file is missing or differs from the bead")
     if "staged" in located and not matches("staged"):
         # After an interrupted archive, the file is already at its destination.
-        moved = not located["staged"].exists() and archived and not results["archive_path"]
-        if not moved:
+        if located["staged"].exists() or not same:
             results["hashes"].append("staged file is missing or differs from the bead")
     return results
 

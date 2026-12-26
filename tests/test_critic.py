@@ -36,6 +36,7 @@ class CriticTest(test_driver.Base):
         header, facts, problems = critic.read_bead(self.run_dir, "receipt-001")
         self.assertEqual(header["source"], "inbox/scan-001.pdf")
         self.assertEqual((problems, critic.check_facts(facts)), ([], []))
+        self.assertEqual(critic.check_layout(facts, header["planned_dst"]), [])
 
     def test_bad_beads(self):
         cases = [
@@ -54,8 +55,8 @@ class CriticTest(test_driver.Base):
             ("run_id: run-1", "run_id: run-2", "bead"),
             ("sha256:", "sha256: x\nsha256:", "bead"),
             ("source: inbox/scan.pdf", "source: inbox/other.pdf", "paths"),
-            ("archive/2026/a.pdf", "archive/../inbox/a.pdf", "paths"),
-            ("archive/2026/a.pdf", "inbox/a.pdf", "paths"),
+            ("archive/2026/property-a/a.pdf", "archive/../inbox/a.pdf", "paths"),
+            ("archive/2026/property-a/a.pdf", "inbox/a.pdf", "paths"),
             (f"sha256: {test_driver.SHA}", "sha256: " + "0" * 64, "hashes"),
         ]
         for old, new, expected in cases:
@@ -77,12 +78,19 @@ class CriticTest(test_driver.Base):
         self.assertEqual(self.failed(), {"hashes"})
 
     def test_archive_path_already_taken(self):
-        target = self.nas / "archive" / "2026" / "a.pdf"
+        target = self.nas / "archive" / "2026" / "property-a" / "a.pdf"
         target.parent.mkdir(parents=True)
         target.write_bytes(DATA)
         self.assertEqual(self.failed(), set())
         target.write_bytes(b"other")
         self.assertEqual(self.failed(), {"archive_path"})
+
+    def test_archive_path_must_fit_the_facts(self):
+        for path in ("2025/property-a/a.pdf", "2026/property-b/a.pdf",
+                     "2026/property-ab/a.pdf", "2026/a.pdf", "a.pdf"):
+            with self.subTest(path=path):
+                self.file.write_text(self.good.replace("2026/property-a/a.pdf", path))
+                self.assertEqual(self.failed(), {"archive_path"})
 
     def test_archive_symlink_outside_is_refused(self):
         (self.nas / "archive").symlink_to(self.tmp)
