@@ -67,6 +67,18 @@ code checks each answer
 
 A **recipe** is a short, saved list of steps for a job we already understand. The Navigator is not called between steps unless something goes wrong. When a one-off job keeps coming back, we turn it into a recipe.
 
+**Three lanes: spend effort where mistakes are costly**
+
+| Lane | Good for | Worker calls |
+|---|---|---|
+| Code | Disk space, backups, exact copies | 0 |
+| Quick | Screenshots, camera summary, morning note | 1 |
+| Careful | Receipts, taxes, anything about money | 2, plus 1-2 if they disagree |
+
+- The recipe sets the lane. The Navigator adds one call only when it must work out what you sent. A button or a schedule skips that.
+- **When in doubt, move up.** A dollar amount or an unreadable part in the Quick lane switches the job to Careful.
+- **Save after every step.** After a restart, a job resumes where it stopped.
+
 **Fewer tokens**
 
 - **Load on demand.** A worker sees only its role, its note, and the one skill it needs.
@@ -101,9 +113,26 @@ Scout reads alone       Critic reads alone
 
 Agents talk to each other only in that one round. If they already agree, talking adds tokens and no information.
 
-This lowers the risk but cannot remove it. Two readers can make the same mistake, so you still confirm before filing.
+This lowers the risk but cannot remove it. Two readers can make the same mistake, so you still confirm before anything in the Careful lane is filed.
 
 **Left out for now:** open-ended agent debates, many agents in parallel, and a large memory database.
+
+## Passing context
+
+Workers pass short files, not conversations. Each request has its own folder:
+
+```text
+threads/042/
+  note.md       half a page: goal, decisions, open question, next step
+  facts.json    filled-in forms, each fact with its proof
+  log.jsonl     every step taken; opened only to debug
+  files/        the photo or email itself
+```
+
+- **Code hands over the right piece.** It puts the note straight into the worker's prompt, so no turn is spent on "go and read this file".
+- **Short on purpose.** A file saves nothing if the worker must read all of it. `note.md` stays under about 150 words and points to details.
+- **Rewrite the note, never the log.** The note holds what is true now. The log keeps the history.
+- **The Critic gets less.** It sees the photo and the question, never the Scout's facts.
 
 ## One request
 
@@ -157,15 +186,17 @@ A new skill should not need changes to the mob. The homelab note and Reolink are
 
 ## Choosing the model
 
-Sizes are downloads. Each model also needs working memory on top, and macOS keeps some for itself. Plan for about 45GB in total and measure it.
+Sizes are downloads. Each model also needs working memory on top, and macOS keeps some for itself. Plan for about 45GB in total and measure it. All three are recent and efficient: only a small part of the model runs for each word.
 
 | Model | Size | Part to play |
 |---|---|---|
-| Gemma 4 26B | about 18GB | **Start here.** Reads images, uses tools, leaves room to spare |
+| Gemma 4 26B | about 18GB | **Baseline.** Reads images, uses tools, leaves room to spare |
 | Qwen3.6 35B | about 23GB | **Auditor to test.** From a different maker, so its mistakes may differ |
-| Qwen4 35B | about 37GB | **Challenger.** Newest, but leaves no room for an auditor |
+| Qwen4 35B | about 37GB | **Challenger.** Newest, but likely leaves no room for an auditor |
 
 All three run in Ollama and accept images. None has been tested on this Mac yet.
+
+**How we choose:** Gemma and Qwen4 read the same practice receipts. The most accurate wins, and a wrong guess counts worse than "unknown". If they are close, the faster one wins. If still close, Gemma wins because it leaves room for the auditor.
 
 **Saving resources**
 
@@ -181,12 +212,14 @@ practice examples --> change ONE thing --> rerun --> better? keep : undo --> wri
 
 Measure four things: correct answers, tokens used, time taken, and how often it had to ask you.
 
+**GitHub is the gate.** A new prompt, recipe, or model must do at least as well on the practice examples before it reaches `main`.
+
 GitHub holds instructions, skills, made-up examples, and lessons. A small set of real receipts stays on the Mac for a truer test.
 
 **Experiment #1: is a second model worth it?**
 
-- **A:** Gemma reads twice, separately.
-- **B:** Gemma reads once, then Qwen3.6 reads as auditor.
+- **A:** the chosen model reads twice, separately.
+- **B:** the chosen model reads once, then Qwen3.6 reads as auditor. If Qwen4 is chosen, Gemma is the auditor instead.
 - **Keep B only if** it catches more real mistakes without many false alarms, and the wait is acceptable. Use it where mistakes are costly, such as tax receipts.
 
 ## Use cases
@@ -206,7 +239,7 @@ The model never adds up money, restarts a service, or installs an update.
 
 ## Build order
 
-1. Install one model. Navigator + Scout + Critic read practice receipts into a thread. Nothing is filed.
+1. Compare Gemma and Qwen4 on practice receipts, and keep one. Navigator + Scout + Critic read practice receipts into a thread. Nothing is filed.
 2. Run experiment #1.
 3. Driver files to the NAS, reusing the code already in this repo.
 4. Chat page over Tailscale.
@@ -217,10 +250,10 @@ The model never adds up money, restarts a service, or installs an update.
 
 | # | Question | Suggestion |
 |---|---|---|
-| 1 | Does every request use the whole mob? | No. The recipe decides, but anything that gets filed is read twice. |
-| 2 | Does it ask before filing? | Yes, every time at first, in one message. |
+| 1 | Does every request use the whole mob? | No. The lane decides: money is always read twice. |
+| 2 | Does it ask before filing? | Careful lane: yes, every time at first, in one message. Quick lane: no, because the original is kept and a wrong folder is easy to fix. |
 | 3 | How many requests at once? | One. Others wait in line. |
-| 4 | Which local model? | Start with Gemma 4 26B. Let the practice receipts decide if it stays. |
+| 4 | Which local model? | Gemma 4 26B or Qwen4 35B, decided by the practice receipts. |
 
 ## Sources
 
