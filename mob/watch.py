@@ -6,6 +6,8 @@ import subprocess
 import sys
 import time
 
+from . import color
+
 SOCKET = "mob-ops"      # its own tmux server, so it never touches the user's other sessions
 PANES = ("scout", "critic", "driver", "totals")
 REPLAY = 3              # how many past requests the panes show when coming back
@@ -37,13 +39,16 @@ def build(program, name, size=(140, 36)):
         tmux("set-option", "-t", main, "status", "off")
         tmux("set-option", "-t", main, "mouse", "on")
         tmux("set-option", "-w", "-t", main, "pane-border-status", "top")
-        tmux("set-option", "-w", "-t", main, "pane-border-format", " #{@role} ")
+        tmux("set-option", "-w", "-t", main, "pane-border-format", " #[fg=#{@color},bold]#{@role}#[default] ")
+        tmux("set-option", "-w", "-t", main, "pane-active-border-style", "default")
         tmux("set-option", "-p", "-t", main, "@role", f"{name.upper()}: YOU + NAVIGATOR")
+        tmux("set-option", "-p", "-t", main, "@color", f"colour{color.AGENTS['navigator']}")
         target, side, share = main, "-h", 45
         for number, role in enumerate(PANES):
             target = tmux("split-window", "-d", side, "-l", f"{share}%", "-P", "-F", "#{pane_id}",
                           "-t", target, *run("--pane", role, name)).stdout.strip()
             tmux("set-option", "-p", "-t", target, "@role", "TOKENS / TIME" if role == "totals" else role.upper())
+            tmux("set-option", "-p", "-t", target, "@color", f"colour{color.AGENTS[role]}")
             left_over = len(PANES) - number
             side, share = "-v", round(100 * (left_over - 1) / left_over)
         tmux("select-pane", "-t", main)
@@ -86,26 +91,27 @@ def clean(text):
 
 
 def describe(step):
-    """Turn one log line into what a person watching wants to see, or None."""
-    what = step["what"]
+    """Turn one log line into (text, color) lines for the person watching."""
+    what, quiet, status = step["what"], color.QUIET, color.STATUS
     if what == "started":
-        return "working..."
+        return [("working...", quiet)]
     if what == "tool" and step["tool"] == "checkup.look":
-        return "\n".join(f"  {name}: {fact['reading']}" for name, fact in step["facts"].items())
+        return [(f"  {name}: {fact['reading']} [{fact['status']}]", status[fact["status"]])
+                for name, fact in step["facts"].items()]
     if what == "tool":
-        return f"saved reports/{step['file']}"
+        return [(f"saved reports/{step['file']}", None)]
     if what != "model call":
-        return None
+        return []
     try:
         answer = json.loads(step["output"])
         if step["who"] == "scout":
-            lines = [f"\"{answer['headline']}\""] + [f"  - {line['text']}" for line in answer["lines"]]
+            lines = [(f"\"{answer['headline']}\"", None)] + [(f"  - {line['text']}", None) for line in answer["lines"]]
         else:
-            lines = [f"  line {v['line']}: " + ("ok" if v["supported"] else f"NO, {v['reason']}")
-                     for v in answer["verdicts"]]
+            lines = [(f"  line {v['line']}: ok", status["ok"]) if v["supported"] else
+                     (f"  line {v['line']}: NO, {v['reason']}", status["problem"]) for v in answer["verdicts"]]
     except (ValueError, KeyError, TypeError):
-        lines = [step["output"]]
-    return "\n".join(lines + [f"done in {step['seconds']}s"])
+        lines = [(step["output"], status["problem"])]
+    return lines + [(f"done in {step['seconds']}s", quiet)]
 
 
 class Totals:
@@ -115,14 +121,17 @@ class Totals:
 
     def add(self, step):
         if step["what"] == "model call":
+            used = step["tokens_in"] + step["tokens_out"]
             self.calls += 1
-            self.tokens += step["tokens_in"] + step["tokens_out"]
+            self.tokens += used
             self.seconds += step["seconds"]
-            return f"{step['who']:<10} {step['tokens_in'] + step['tokens_out']:>5} tokens  {step['seconds']:>5}s"
+            return [(f"{step['who']:<10} {used:>5} tokens  {step['seconds']:>5}s", color.AGENTS[step["who"]])]
         if step["what"] == "finished":
-            return f"TOTAL      {self.tokens:>5} tokens  {step.get('seconds', round(self.seconds, 2)):>5}s" \
-                   f"  ({self.calls} calls)\nresult: {step['result']}"
-        return None
+            result = step["result"]
+            good = "ok" if result in ("checked", "no recipe") else "watch" if result == "stopped by user" else "problem"
+            return [(f"TOTAL      {self.tokens:>5} tokens  {step.get('seconds', round(self.seconds, 2)):>5}s"
+                     f"  ({self.calls} calls)", None), (f"result: {result}", color.STATUS[good])]
+        return []
 
 
 def follow(file, wait=0.2):
@@ -167,7 +176,7 @@ def pane(session, folder, role):
     for thread, step in steps(session, folder):
         if thread != shown:
             shown, totals = thread, Totals()
-            print(f"--- {thread} ---", flush=True)
-        text = totals.add(step) if role == "totals" else describe(step) if step["who"] == role else None
-        if text:
-            print(clean(text), flush=True)
+            print(color.paint(f"--- {thread} ---", color.QUIET), flush=True)
+        lines = totals.add(step) if role == "totals" else describe(step) if step["who"] == role else []
+        for text, shade in lines:
+            print(color.paint(clean(text), shade), flush=True)

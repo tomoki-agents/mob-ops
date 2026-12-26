@@ -2,7 +2,7 @@
 import json
 import re
 
-from . import model, request, thread
+from . import color, model, request, thread
 
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,29}")
 SHOWN = 20      # how much of the old chat to print when coming back
@@ -17,7 +17,7 @@ class Session:
     def __init__(self, home, name):
         if not NAME.fullmatch(name):
             raise SessionError("A session name is one word: small letters, numbers, and dashes, such as rental.\n"
-                               'For one quick question, use: mob-ops --ask "your question"')
+                               'For one quick question, use: ./mob-ops --ask "your question"')
         self.name, self.home = name, home
         self.file = home / "sessions" / name / "chat.jsonl"
 
@@ -56,27 +56,32 @@ def saved(home):
     return [file.parent.name for file in files]
 
 
+def name_tag(who):
+    return color.paint(f"{who} >", color.AGENTS["navigator"] if who == "mob" else None, bold=True)
+
+
 def say(who, text):
     first, *rest = text.split("\n")
-    print("\n".join([f"{who} > {first}"] + [f"      {line}" if line else "" for line in rest]) + "\n", flush=True)
+    print("\n".join([f"{name_tag(who)} {first}"] + [f"      {line}" if line else "" for line in rest]) + "\n", flush=True)
 
 
 def progress(who, text):
     # The workers have their own panes, so the chat shows only the Navigator and problems.
     if who in ("NAVIGATOR", "CODE", "BLOCKED"):
-        print(f"      ({text})", flush=True)
+        shade = color.QUIET if who == "NAVIGATOR" else color.STATUS["watch" if who == "CODE" else "problem"]
+        print(color.paint(f"      ({text})", shade), flush=True)
 
 
 def chat(session, leave, close):
     """Talk with the user until they close the session."""
     session.create()
     talk = [entry for entry in session.history() if entry["who"] in ("you", "mob")]
-    print(f"Session: {session.name}   Type /help for commands.\n", flush=True)
+    print(color.paint(f"Session: {session.name}   Type /help for commands.\n", color.QUIET), flush=True)
     for entry in talk[-SHOWN:]:
         say(entry["who"], entry["text"])
     while True:
         try:
-            question = input("you > ").strip()
+            question = input(f"{name_tag('you')} ").strip()
         except KeyboardInterrupt:
             print("\nTo step away, type /leave. To shut this session, type /close.")
             continue

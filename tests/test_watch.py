@@ -15,7 +15,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from mob import request, session, watch  # noqa: E402
+from mob import color, request, session, watch  # noqa: E402
 
 SCOUT = {"who": "scout", "what": "model call", "seconds": 1.5, "tokens_in": 100, "tokens_out": 20,
          "output": json.dumps({"headline": "Fine.", "lines": [{"check": "disk", "text": "Lots free."}], "missing": ""})}
@@ -25,16 +25,32 @@ CRITIC = {**SCOUT, "who": "critic", "output": json.dumps({"verdicts": [
 
 class WatchTest(unittest.TestCase):
     def test_describe(self):
-        self.assertEqual(watch.describe(SCOUT), '"Fine."\n  - Lots free.\ndone in 1.5s')
-        self.assertEqual(watch.describe(CRITIC), "  line 1: ok\n  line 2: NO, wrong mood\ndone in 1.5s")
-        self.assertIn("nonsense", watch.describe({**SCOUT, "output": "nonsense"}))
-        self.assertIsNone(watch.describe({"who": "code", "what": "draft refused"}))
+        green, red, gray = color.STATUS["ok"], color.STATUS["problem"], color.QUIET
+        self.assertEqual(watch.describe(SCOUT), [('"Fine."', None), ("  - Lots free.", None), ("done in 1.5s", gray)])
+        self.assertEqual(watch.describe(CRITIC), [
+            ("  line 1: ok", green), ("  line 2: NO, wrong mood", red), ("done in 1.5s", gray)])
+        self.assertIn(("nonsense", red), watch.describe({**SCOUT, "output": "nonsense"}))
+        self.assertEqual(watch.describe({"who": "code", "what": "draft refused"}), [])
+        look = {"who": "scout", "what": "tool", "tool": "checkup.look",
+                "facts": {"disk": {"reading": "6% free", "status": "problem"}}}
+        self.assertEqual(watch.describe(look), [("  disk: 6% free [problem]", red)])
 
     def test_totals(self):
         totals = watch.Totals()
         totals.add(SCOUT)
         totals.add(CRITIC)
-        self.assertIn("240 tokens", totals.add({"who": "code", "what": "finished", "result": "checked", "seconds": 4}))
+        end = totals.add({"who": "code", "what": "finished", "result": "blocked", "seconds": 4})
+        self.assertIn("240 tokens", end[0][0])
+        self.assertEqual(end[1], ("result: blocked", color.STATUS["problem"]))
+
+    def test_color_only_on_a_screen_and_can_be_turned_off(self):
+        screen = mock.Mock(isatty=lambda: True)
+        with mock.patch.dict(os.environ):
+            os.environ.pop("NO_COLOR", None)
+            self.assertEqual(color.paint("hi", 35, bold=True, stream=screen), "\033[1;38;5;35mhi\033[0m")
+            self.assertEqual(color.paint("hi", 35, stream=io.StringIO()), "hi")
+            os.environ["NO_COLOR"] = "1"
+            self.assertEqual(color.paint("hi", 35, stream=screen), "hi")
 
     def test_clean_removes_terminal_codes(self):
         self.assertEqual(watch.clean("a\x1b[2J\nb"), "a [2J\nb")
