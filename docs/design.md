@@ -283,7 +283,7 @@ The model never adds up money, restarts a service, or installs an update.
    - ~~Remember what was said earlier in the chat.~~ Built: only the Navigator sees a short note, and spells out follow-ups for the workers.
    - Rolling, in small slices:
      1. ~~Notice when it is time, and offer to start fresh.~~ Built. Code offers after 10 requests, because the note only covers the last 3. The prompt itself stays small.
-     2. On "go", write a short handoff file, close this session, and open `rental-2`.
+     2. ~~On "go", write a short handoff file, close this session, and open `rental-2`.~~ Built. The model writes what matters, code adds the real readings and refuses invented numbers, and the last 3 requests carry over.
      3. In the new session, the Navigator reads the handoff, says the plan back, and asks: go, or re-plan?
    - `--coach`, once there are runs to learn from.
 3. Navigator + Scout + Critic read practice receipts into a thread, with recording on from the first run. Nothing is filed.

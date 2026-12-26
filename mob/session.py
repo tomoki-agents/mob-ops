@@ -2,6 +2,7 @@
 import json
 import re
 import shutil
+import subprocess
 from pathlib import Path
 
 from . import color, model, request, thread
@@ -32,6 +33,7 @@ class Session:
                                f'For one quick question, use: {command()} --ask "your question"')
         self.name, self.home = name, home
         self.file = home / "sessions" / name / "chat.jsonl"
+        self.handoff_file = self.file.with_name("handoff.md")
 
     def exists(self):
         return self.file.exists()
@@ -60,8 +62,15 @@ class Session:
 
     def note(self):
         """Return a short note about the chat. It stays small however long the chat gets."""
-        lines = [entry["text"] for entry in self.history() if entry["who"] == "memory"][-REMEMBERED:]
-        return format_note(lines)
+        recent, before = format_note(self.memories()), self.handoff()
+        return f"{before}\nRecent requests:\n{recent}" if before else recent
+
+    def memories(self):
+        return [entry["text"] for entry in self.history() if entry["who"] == "memory"][-REMEMBERED:]
+
+    def handoff(self):
+        """Return the handoff this session started from, or an empty string."""
+        return self.handoff_file.read_text(encoding="utf-8") if self.handoff_file.exists() else ""
 
     def time_to_roll(self):
         """True once enough requests have passed since the start, or since the last offer."""
@@ -105,7 +114,7 @@ def progress(who, text):
         print(color.paint(f"      ({text})", shade), flush=True)
 
 
-def chat(session, leave, close):
+def chat(session, leave, close, move):
     """Talk with the user until they close the session."""
     session.create()
     talk = [entry for entry in session.history() if entry["who"] in ("you", "mob")]
@@ -131,7 +140,7 @@ def chat(session, leave, close):
         elif len(question) > 2000:
             print("That's a bit long for me. Try a shorter question.\n")
         elif session.offer_is_open() and question.lower().strip(".! ") in GO | NOT_YET:
-            reply_to_offer(session, question)
+            reply_to_offer(session, question, move)
         elif question:
             answer(session, question)
             if session.time_to_roll():
@@ -150,11 +159,23 @@ def offer(session):
     session.add("roll", "offered")
 
 
-def reply_to_offer(session, reply):
+def reply_to_offer(session, reply, move):
     session.add("you", reply)
     if reply.lower().strip(".! ") in GO:
+        from . import handoff  # Here, because handoff also needs this file.
+        print(color.paint("      (writing the handoff)", color.QUIET), flush=True)
+        try:
+            new = handoff.create(session, progress)
+        except (KeyboardInterrupt, thread.Busy, model.ModelError) as exc:
+            tell(session, f"{exc or 'Stopped.'} We're still in this session. Say go to try again.")
+            session.add("roll", "offered")
+            return
         session.add("roll", "go")
-        tell(session, "I can't open the new session yet. That's the next piece to build, so let's carry on here.")
+        try:
+            move(new.name)
+        except subprocess.CalledProcessError:
+            tell(session, f"The handoff is saved, but I couldn't switch windows. Type /close, then run: "
+                          f"{command()} {new.name}")
     else:
         session.add("roll", "not yet")
         tell(session, "OK, let's carry on.")

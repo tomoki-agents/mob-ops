@@ -17,6 +17,24 @@ MEMORY = "Asked: How is my memory? Looked at: memory. Answer: Your memory is fin
 ALL, DISK = session.format_note([MAC]), session.format_note([STORAGE])
 BOTH, MIXED = session.format_note([MAC, STORAGE]), session.format_note([MAC, STORAGE, TIME])
 OTHER = session.format_note([STORAGE, MAC, MEMORY])
+HANDED = """# Handoff: rental to rental-2
+
+**What we're doing:** Checking whether 300 GB of photos will fit.
+
+**What we know**
+- The disk has 882 GB free.
+
+**Last readings**
+- Disk: 882 GB free of 995 GB (89% free) [ok] (Dec 25, 22:10)
+- Memory: 92% free of 64 GB [ok] (Dec 25, 22:14)
+
+**Still open**
+- Why the Mac felt slow.
+
+**Next step:** Check the disk again after the photos are in.
+
+Recent requests:
+""" + session.format_note([MAC, MEMORY])
 # (chat note, request, the checks it should pick; empty means no recipe)
 CASES = [
     (ALL, "and just the memory?", {"memory"}),
@@ -36,6 +54,10 @@ CASES = [
     (MIXED, "go back to the first thing I asked", {"disk", "memory", "uptime"}),
     (BOTH, "same question but for memory", {"memory"}),
     (OTHER, "can you clean it up?", set()),
+    # In a session that started from a handoff.
+    (HANDED, "check that again", {"memory"}),
+    (HANDED, "ok the photos are in, is there still room?", {"disk"}),
+    (HANDED, "how long has it been on?", {"uptime"}),
     ("", "how is my Mac doing?", {"disk", "memory", "uptime"}),
 ]
 

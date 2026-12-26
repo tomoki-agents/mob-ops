@@ -104,6 +104,7 @@ class SessionTest(unittest.TestCase):
         self.home = Path(tmp.name)
         self.session = session.Session(self.home, "rental")
         self.notes = []
+        self.move = mock.Mock()
 
     def chat(self, *typed, run=None):
         """Type these lines into a chat. An exception in the list is raised instead."""
@@ -115,7 +116,7 @@ class SessionTest(unittest.TestCase):
             return f"answer to {question}", mock.Mock(memory=f"Asked: {question}")
         with mock.patch("builtins.input", side_effect=[*typed, "/close"]), \
                 mock.patch.object(request, "run", run or reply), contextlib.redirect_stdout(out):
-            session.chat(self.session, leave, lambda: None)
+            session.chat(self.session, leave, lambda: None, self.move)
         return out.getvalue(), leave
 
     def test_chat_is_saved_and_shown_again(self):
@@ -154,12 +155,11 @@ class SessionTest(unittest.TestCase):
         self.assertEqual(self.rolls(), ["offered", "offered"])
 
     def test_reply_to_the_offer_does_not_reach_the_model(self):
-        for reply, said, saved in (("Go!", "can't open the new session yet", "go"), ("not yet", "carry on", "not yet")):
-            self.chat(*"123456789", "10")
-            asked = len(self.notes)
-            screen, _ = self.chat(reply)
-            self.assertIn(said, screen)
-            self.assertEqual((len(self.notes), self.rolls()[-1]), (asked, saved))
+        self.chat(*"123456789", "10")
+        asked = len(self.notes)
+        screen, _ = self.chat("not yet")
+        self.assertIn("carry on", screen)
+        self.assertEqual((len(self.notes), self.rolls()[-1]), (asked, "not yet"))
 
     def test_chat_survives_ctrl_c_and_problems(self):
         for problem, said in ((KeyboardInterrupt(), "Stopped."), (session.thread.Busy("I'm busy."), "I'm busy.")):

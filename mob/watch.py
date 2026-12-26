@@ -61,6 +61,15 @@ def close(name):
     tmux("kill-session", "-t", f"={name}", check=False)
 
 
+def move(program, old, new):
+    """Open the new session, bring along whoever is watching the old one, then close the old one."""
+    size = tmux("display-message", "-p", "-t", f"={old}:", "#{window_width} #{window_height}").stdout.split()
+    build(program, new, size)
+    for client in tmux("list-clients", "-t", f"={old}", "-F", "#{client_name}").stdout.split():
+        tmux("switch-client", "-c", client, "-t", f"={new}")
+    close(old)
+
+
 def leave(name):
     tmux("detach-client", "-s", f"={name}", check=False)
 

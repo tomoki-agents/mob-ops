@@ -90,7 +90,8 @@ def main(args):
             if opts.pane:
                 watch.pane(current, HOME / "threads", opts.pane)
             elif opts.chat:
-                session.chat(current, lambda: watch.leave(opts.name), lambda: watch.close(opts.name))
+                session.chat(current, lambda: watch.leave(opts.name), lambda: watch.close(opts.name),
+                             lambda new: watch.move(HOME / "mob-ops", opts.name, new))
             else:
                 watch.need_tmux()
                 watch.open_window(HOME / "mob-ops", opts.name)

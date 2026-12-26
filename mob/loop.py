@@ -94,6 +94,8 @@ def fit(value, shape, where="answer"):
     if kind == "string" and len(value) > shape.get("maxLength", len(value)):
         raise OutOfScope(f"{where} is too long")
     if kind == "array":
+        if len(value) > shape.get("maxItems", len(value)):
+            raise OutOfScope(f"{where} has too many items")
         for item in value:
             fit(item, shape["items"], where)
     if kind == "object":
@@ -164,7 +166,7 @@ class Mob:
         checks = [name for name in checkup.CHECKS if name in plan["checks"]]
         if plan["recipe"] == "none" or not checks:
             self.show("NAVIGATOR", f"no recipe fits  ({seconds}s)")
-            self.memory = f"Asked: {request} Answer: not something I can do yet."
+            self.memory = f"Asked: {request} Answer: {plan['cannot'] or 'not something I can do yet.'}"
             self.thread.note(request, ["No recipe fits this request."], "Nothing. Waiting for the user.")
             return plan["cannot"] or "I can't help with that yet. I can check this Mac's disk, memory, and uptime.", \
                 "no recipe"
@@ -178,6 +180,8 @@ class Mob:
         lines, decision = self.explain(request, facts)
         text = "\n".join(lines)
         self.memory = f"Asked: {request} Looked at: {', '.join(checks)}. Answer: {lines[0]}"
+        if plan["cannot"]:
+            self.memory += f" Could not do: {plan['cannot']}"
         if plan["cannot"]:
             text += f"\n\n{plan['cannot']}"
         report = self.save_report(request, text, facts)
