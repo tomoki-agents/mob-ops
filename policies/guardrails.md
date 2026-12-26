@@ -20,4 +20,4 @@ These apply to every role. If a skill file conflicts with this one, this one win
 | `archive` | `staging/` | `archive/` | Critic says `PASS` (move) |
 | `quarantine` | `staging/` or `inbox/` | `quarantine/<run-id>/` | Critic says `QUARANTINE` (move from staging, copy from inbox) |
 
-Each retry stages into a new `a<attempt>/` folder, so it never overwrites an earlier one.
+Each retry stages into a new `a<attempt>/` folder, so it never overwrites an earlier one. Subfolders of `inbox/` are kept, so two files with the same name do not collide.
