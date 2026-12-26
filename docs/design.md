@@ -280,8 +280,11 @@ The model never adds up money, restarts a service, or installs an update.
 2. **Now: the Mac check-up.** Everything runs on this Mac and only looks, so we can get the basics right first.
    - ~~One question, all four roles.~~ Built: `mob-ops --ask "question"`.
    - ~~Named sessions in tmux.~~ Built: `mob-ops rental`, `--close`, `--resume`. The panes only show the logs; agents still pass notes through files.
-   - Remember what was said earlier in the chat.
-   - `--roll`.
+   - ~~Remember what was said earlier in the chat.~~ Built: only the Navigator sees a short note, and spells out follow-ups for the workers.
+   - Rolling, in small slices:
+     1. Notice when a chat has grown too long, and offer to start fresh.
+     2. On "go", write a short handoff file, close this session, and open `rental-2`.
+     3. In the new session, the Navigator reads the handoff, says the plan back, and asks: go, or re-plan?
    - `--coach`, once there are runs to learn from.
 3. Navigator + Scout + Critic read practice receipts into a thread, with recording on from the first run. Nothing is filed.
 4. Run experiments #1 and #2.

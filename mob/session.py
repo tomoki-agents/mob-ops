@@ -7,6 +7,7 @@ from pathlib import Path
 from . import color, model, request, thread
 
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,29}")
+REMEMBERED = 3  # how many past requests the Navigator is told about
 SHOWN = 20      # how much of the old chat to print when coming back
 HELP = "/leave  step away, it keeps running\n/close  shut this session, the chat is saved\n/help   show this"
 
@@ -55,8 +56,17 @@ class Session:
                 continue
         return found
 
+    def note(self):
+        """Return a short note about the chat. It stays small however long the chat gets."""
+        lines = [entry["text"] for entry in self.history() if entry["who"] == "memory"][-REMEMBERED:]
+        return format_note(lines)
+
     def threads(self):
         return [entry["text"] for entry in self.history() if entry["who"] == "thread"]
+
+
+def format_note(lines):
+    return "\n".join([f"- Earlier: {line}" for line in lines[:-1]] + [f"- Most recent: {line}" for line in lines[-1:]])
 
 
 def saved(home):
@@ -111,9 +121,12 @@ def chat(session, leave, close):
 
 
 def answer(session, question):
+    note = session.note()
     session.add("you", question)
     try:
-        message, _ = request.run(session.home, question, progress, lambda number: session.add("thread", number))
+        message, mob = request.run(session.home, question, progress, lambda number: session.add("thread", number), note)
+        if mob.memory:
+            session.add("memory", mob.memory)
     except KeyboardInterrupt:
         message = "Stopped. Nothing was changed."
         print()

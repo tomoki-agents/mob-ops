@@ -9,7 +9,8 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 - **Working:** `./mob-ops rental` opens a chat session in tmux, with a pane for each worker. `--close` shuts it, `--resume` brings it back, and `--ask "question"` gives one quick answer.
 - **Install:** `./install.sh` makes `mob-ops` work from any folder. `./install.sh --remove` undoes it.
 - **What it can do:** a read-only Mac check-up on Gemma 4, run by the Navigator, Scout, Critic, and Driver.
-- **Not built:** remembering earlier questions in a chat, `--roll`, `--coach`, the chat page, and any NAS or camera access.
+- **Memory:** the Navigator gets a short note about the last 3 requests, never the whole chat. Workers get only the request, spelled out in full.
+- **Not built:** `--roll`, `--coach`, the chat page, and any NAS or camera access.
 - **Tested:** two local models on made-up receipts. See the [results](practice/README.md).
 - **Built and tested:** the receipt [filing tools](docs/filing-tools.md) in `runners/`, which the Driver will use later.
 - **Next:** step 2 of the [build order](docs/design.md#build-order).
@@ -36,6 +37,6 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 - Use code where code works. Call the model only for judgment.
 - One Gherkin scenario per branch, at most 5 lines, agreed with the user first. If it needs two, split the work.
 - Commits: Conventional Commits, small, with one short trade-off. Never push without asking.
-- After changing a prompt or role file, also run `python3 practice/critic_test.py` with the real model.
+- After changing a prompt or role file, also run `python3 practice/critic_test.py` and `python3 practice/follow_up_test.py` with the real model.
 - Test with made-up files in temporary folders, never the real NAS.
 - Run the tests: `python3 -m unittest discover -s tests`

@@ -25,7 +25,7 @@ class start_then_ask:
             self.server.__exit__(None, None, None)
 
 
-def run(home, question, show, started=lambda number: None):
+def run(home, question, show, started=lambda number: None, note=""):
     """Return (message, mob). Raises Busy or ModelError with a message for the user."""
     with thread.one_at_a_time(home / "threads"):
         current = thread.Thread(home / "threads")
@@ -33,7 +33,7 @@ def run(home, question, show, started=lambda number: None):
         mob = loop.Mob(current, home / "reports", start_then_ask(), show)
         try:
             with mob.model:
-                return mob.run(question), mob
+                return mob.run(question, note), mob
         except (KeyboardInterrupt, HangUp):
             current.log("code", "finished", result="stopped by user", calls=mob.calls, tokens=mob.tokens)
             raise

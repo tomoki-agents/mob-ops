@@ -102,14 +102,16 @@ class SessionTest(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.home = Path(tmp.name)
         self.session = session.Session(self.home, "rental")
+        self.notes = []
 
     def chat(self, *typed, run=None):
         """Type these lines into a chat. An exception in the list is raised instead."""
         leave, out = mock.Mock(), io.StringIO()
 
-        def reply(home, question, show, started):
+        def reply(home, question, show, started, note):
             started("0001")
-            return f"answer to {question}", None
+            self.notes.append(note)
+            return f"answer to {question}", mock.Mock(memory=f"Asked: {question}")
         with mock.patch("builtins.input", side_effect=[*typed, "/close"]), \
                 mock.patch.object(request, "run", run or reply), contextlib.redirect_stdout(out):
             session.chat(self.session, leave, lambda: None)
@@ -118,10 +120,17 @@ class SessionTest(unittest.TestCase):
     def test_chat_is_saved_and_shown_again(self):
         self.chat("how is my disk?")
         self.assertEqual([(e["who"], e["text"]) for e in self.session.history()], [
-            ("you", "how is my disk?"), ("thread", "0001"), ("mob", "answer to how is my disk?")])
+            ("you", "how is my disk?"), ("thread", "0001"), ("memory", "Asked: how is my disk?"),
+            ("mob", "answer to how is my disk?")])
         screen, _ = self.chat()
         self.assertIn("you > how is my disk?", screen)
         self.assertIn("mob > answer to how is my disk?", screen)
+
+    def test_note_carries_over_and_stays_short(self):
+        self.chat("one", "two")
+        self.chat("three", "four", "five")       # closed and resumed in between
+        self.assertEqual(self.notes[:3], ["", "- Most recent: Asked: one", "- Earlier: Asked: one\n- Most recent: Asked: two"])
+        self.assertEqual(self.notes[4], "- Earlier: Asked: two\n- Earlier: Asked: three\n- Most recent: Asked: four")
 
     def test_chat_survives_ctrl_c_and_problems(self):
         for problem, said in ((KeyboardInterrupt(), "Stopped."), (session.thread.Busy("I'm busy."), "I'm busy.")):
@@ -145,8 +154,8 @@ class SessionTest(unittest.TestCase):
         with open(self.session.file, "a") as handle:
             handle.write('{"who": "you", "te')
         self.chat("again")
-        self.assertEqual(len(self.session.history()), 6)
-        lines = [line for line in itertools.islice(watch.follow(self.session.file), 6)]
+        self.assertEqual(len(self.session.history()), 8)
+        lines = [line for line in itertools.islice(watch.follow(self.session.file), 8)]
         self.assertNotIn(None, lines)
 
     def test_names(self):

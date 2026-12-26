@@ -19,6 +19,7 @@ def form(**fields):
 
 
 NAVIGATOR_FORM = form(
+    meaning=SHORT,
     recipe={"type": "string", "enum": ["mac-checkup", "none"]},
     checks={"type": "array", "items": {"type": "string", "enum": list(checkup.CHECKS)}},
     cannot=SHORT)
@@ -31,6 +32,8 @@ CRITIC_FORM = form(
     verdicts={"type": "array", "items": form(
         line={"type": "integer"}, supported={"type": "boolean"}, reason=SHORT)})
 
+BEFORE = "The conversation so far:"
+
 NAVIGATOR_TASK = """Your task: choose a recipe for the user's request.
 
 Recipes:
@@ -38,9 +41,14 @@ Recipes:
   (how long it has been on). It cannot change, delete, restart, or install anything.
 - none: use this when no part of the request is about disk, memory, or uptime.
 
+The conversation so far, if there is one, only helps you understand short follow-ups such as "and the
+memory?". Act on the user's request now, not on earlier ones.
+
 Form:
+- meaning: the request as one full question that makes sense without the conversation. Add nothing else.
 - recipe: the recipe name.
 - checks: only the checks the request needs. A general question about the Mac needs all three.
+  Words like "that", "it", or "again" mean only what the most recent request looked at.
 - cannot: if part of the request needs more than those readings, one short, friendly sentence telling
   the user which part you can't do yet. This includes changing things and explaining causes, such as why
   something is slow. If the readings answer the whole request, an empty string."""
@@ -99,6 +107,7 @@ class Mob:
     def __init__(self, thread, reports, ask, show=lambda who, text: None):
         self.thread, self.reports, self.model, self.show = thread, reports, ask, show
         self.calls, self.tokens, self.seen = 0, 0, set()
+        self.memory = None      # one line about this request, for the chat note
 
     def ask(self, role, task, given, shape):
         """Call one worker with a fresh context: its role, its task, and only what it needs."""
@@ -126,14 +135,14 @@ class Mob:
         fit(answer, shape)
         return answer, seconds
 
-    def run(self, request):
-        """Return the message for the user."""
+    def run(self, request, note=""):
+        """Return the message for the user. The note says what the chat was about so far."""
         started = time.time()
         self.thread.log("user", "asked", text=request)
         # Read the Mac before the model loads, or we would measure our own memory use.
         everything = checkup.look()
         try:
-            message, result = self.steps(request, everything)
+            message, result = self.steps(request, everything, note)
         except OutOfScope as exc:
             self.thread.log("code", "blocked", reason=str(exc))
             self.show("BLOCKED", str(exc))
@@ -144,11 +153,18 @@ class Mob:
                         seconds=round(time.time() - started, 2), message=message)
         return message
 
-    def steps(self, request, everything):
-        plan, seconds = self.ask("navigator", NAVIGATOR_TASK, f"The user's request:\n{request}", NAVIGATOR_FORM)
+    def steps(self, request, everything, note):
+        given = f"The user's request:\n{request}"
+        if note:
+            given = f"{BEFORE}\n{note}\n\n{given}"
+        plan, seconds = self.ask("navigator", NAVIGATOR_TASK, given, NAVIGATOR_FORM)
+        if note:
+            # Workers never see the chat, so they need the request spelled out.
+            request = plan["meaning"] or request
         checks = [name for name in checkup.CHECKS if name in plan["checks"]]
         if plan["recipe"] == "none" or not checks:
             self.show("NAVIGATOR", f"no recipe fits  ({seconds}s)")
+            self.memory = f"Asked: {request} Answer: not something I can do yet."
             self.thread.note(request, ["No recipe fits this request."], "Nothing. Waiting for the user.")
             return plan["cannot"] or "I can't help with that yet. I can check this Mac's disk, memory, and uptime.", \
                 "no recipe"
@@ -161,6 +177,7 @@ class Mob:
 
         lines, decision = self.explain(request, facts)
         text = "\n".join(lines)
+        self.memory = f"Asked: {request} Looked at: {', '.join(checks)}. Answer: {lines[0]}"
         if plan["cannot"]:
             text += f"\n\n{plan['cannot']}"
         report = self.save_report(request, text, facts)

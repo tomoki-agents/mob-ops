@@ -13,7 +13,7 @@ from mob import checkup, loop, thread  # noqa: E402
 FACTS = {"disk": {"reading": "874 GB free of 995 GB (88% free)", "status": "ok"},
          "memory": {"reading": "94% free of 64 GB", "status": "ok"},
          "uptime": {"reading": "on for 2 days and 3 hours", "status": "ok"}}
-PLAN = {"recipe": "mac-checkup", "checks": ["disk"], "cannot": ""}
+PLAN = {"meaning": "How is my disk?", "recipe": "mac-checkup", "checks": ["disk"], "cannot": ""}
 GOOD = {"headline": "Your disk is fine.", "lines": [{"check": "disk", "text": "You have 874 GB free."}], "missing": ""}
 BAD = {**GOOD, "lines": [{"check": "disk", "text": "You have 900 GB free."}]}
 
@@ -34,7 +34,7 @@ class MobTest(unittest.TestCase):
         patch.start()
         self.addCleanup(patch.stop)
 
-    def run_mob(self, *answers, request="how is my disk?"):
+    def run_mob(self, *answers, request="how is my disk?", note=""):
         script = list(answers)
 
         def ask(prompt, form):
@@ -42,7 +42,7 @@ class MobTest(unittest.TestCase):
             answer = script.pop(0)
             return answer if isinstance(answer, str) else json.dumps(answer), 100, 10
         self.mob = loop.Mob(thread.Thread(self.home / "threads"), self.home / "reports", ask)
-        message = self.mob.run(request)
+        message = self.mob.run(request, note)
         self.assertEqual(script, [], "some scripted answers were not used")
         return message
 
@@ -69,6 +69,15 @@ class MobTest(unittest.TestCase):
         self.assertNotIn("874 GB", navigator)
         self.assertNotIn("94% free", scout)
         self.assertNotIn("SECRET-WORD", critic)
+
+    def test_only_the_navigator_sees_the_chat_note(self):
+        self.run_mob(PLAN, GOOD, verdicts(True, True), request="and that?", note="1. Asked: SECRET-WORD")
+        navigator, scout, critic = self.prompts
+        self.assertIn("SECRET-WORD", navigator)
+        self.assertNotIn("SECRET-WORD", scout + critic)
+        self.assertIn("How is my disk?", scout)
+        self.assertNotIn("and that?", scout)
+        self.assertEqual(self.mob.memory, "Asked: How is my disk? Looked at: disk. Answer: Your disk is fine.")
 
     def test_invented_number_is_caught_by_code_and_retried_with_the_reason(self):
         message = self.run_mob(PLAN, BAD, GOOD, verdicts(True, True))
@@ -98,7 +107,7 @@ class MobTest(unittest.TestCase):
         self.assertEqual(self.result(), "numbers only")
 
     def test_no_recipe(self):
-        message = self.run_mob({"recipe": "none", "checks": [], "cannot": "I can't order pizza yet."})
+        message = self.run_mob({"meaning": "", "recipe": "none", "checks": [], "cannot": "I can't order pizza yet."})
         self.assertTrue(message.startswith("I can't order pizza yet."))
         self.assertFalse((self.home / "reports").exists())
 
@@ -116,7 +125,7 @@ class MobTest(unittest.TestCase):
         self.assertFalse((self.home / "reports").exists())
 
     def test_budget_and_repeats(self):
-        self.run_mob({"recipe": "none", "checks": [], "cannot": ""})
+        self.run_mob({"meaning": "", "recipe": "none", "checks": [], "cannot": ""})
         with self.assertRaisesRegex(loop.Stop, "same thing twice"):
             self.mob.ask("navigator", loop.NAVIGATOR_TASK, "The user's request:\nhow is my disk?", loop.NAVIGATOR_FORM)
         self.mob.calls = loop.BUDGET
