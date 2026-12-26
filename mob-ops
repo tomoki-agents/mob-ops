@@ -7,7 +7,7 @@ from pathlib import Path
 
 HOME = Path(__file__).resolve().parent
 sys.path.insert(0, str(HOME))
-from mob import color, model, request, session, thread, watch  # noqa: E402
+from mob import cleanup, color, model, request, session, thread, watch  # noqa: E402
 
 LATER = {"roll": "squeeze a long session into a short note", "coach": "review past requests and suggest one change"}
 
@@ -61,6 +61,8 @@ def main(args):
     only.add_argument("--resume", nargs="?", const="", metavar="NAME", help="bring back a session (default: the last one)")
     only.add_argument("--close", nargs="?", const="", metavar="NAME", help="shut a session; the chat is saved")
     only.add_argument("--ask", metavar="QUESTION", help="one quick answer, without a session")
+    only.add_argument("--clean-up", action="store_true",
+                      help=f"delete chats and logs not used in {cleanup.DAYS} days; asks first")
     # Used by the session window itself.
     only.add_argument("--chat", action="store_true", help=argparse.SUPPRESS)
     only.add_argument("--pane", choices=watch.PANES, help=argparse.SUPPRESS)
@@ -80,6 +82,8 @@ def main(args):
             resume(opts.resume)
         elif opts.close is not None:
             close(opts.close)
+        elif opts.clean_up:
+            print(cleanup.run(HOME))
         elif opts.ask is not None:
             ask(opts.ask)
         elif not opts.name:

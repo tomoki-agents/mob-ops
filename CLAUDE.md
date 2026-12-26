@@ -11,6 +11,7 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 - **What it can do:** a read-only Mac check-up on Gemma 4, run by the Navigator, Scout, Critic, and Driver.
 - **Memory:** the Navigator gets a short note about the last 3 requests, never the whole chat. Workers get only the request, spelled out in full.
 - **Handoff:** after 10 requests it offers a fresh session. On "go", `rental` closes and `rental-2` opens with a short `handoff.md`. It shows the plan and waits: go, or re-plan.
+- **Clean-up:** `--clean-up` lists chats, logs, and reports not used in 3 days, and deletes them only after a yes. Open sessions stay.
 - **Not built:** `--roll` (start a handoff early), `--coach`, the chat page, and any NAS or camera access.
 - **Tested:** two local models on made-up receipts. See the [results](practice/README.md).
 - **Built and tested:** the receipt [filing tools](docs/filing-tools.md) in `runners/`, which the Driver will use later.

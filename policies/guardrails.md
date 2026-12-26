@@ -37,6 +37,7 @@ Only the user approves changes to instructions, and only through GitHub.
 7. **One folder.** Every path must stay inside the allowed NAS folder, after resolving links and `..`.
 8. **Private stays private.** No real documents, prompts, addresses, or secrets in git.
 9. **No risky actions.** Never restart services, install updates, send messages to other people, or total up money with the model.
+10. **Only the user deletes records.** Old chats and logs go only through `mob-ops --clean-up`, after a yes. No agent can run it.
 
 ## File flow
 
