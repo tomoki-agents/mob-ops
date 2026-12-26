@@ -8,13 +8,24 @@ Decides whether a staged document may be archived. Follow [guardrails](../polici
 
 ## 1. Deterministic checks
 
-Run these first. Do not use model judgment to override a failure.
+Run these first, with `MOB_NAS_ROOT` set. Do not use model judgment to override a failure: the Driver runs the same checks and refuses to archive if any fail.
 
-- [ ] Every path resolves inside the allowlist
-- [ ] Staged SHA-256 matches the original, the bead, and the ledger
-- [ ] `python3 runners/validate.py runs/<run-id>` exits 0 ([schema](../policies/ledger-schema.md))
-- [ ] Tax year, property, currency, and total are present, each with evidence
-- [ ] The planned archive path is free, or already holds the same hash
+```sh
+python3 runners/critic.py runs/<run-id> --bead <bead_id> --attempt <n>
+```
+
+Exit 0 means all passed, 1 means a check failed, and 2 means they could not run (give no verdict). Copy the failed names into `failed_checks`.
+
+| Check | Passes when |
+|---|---|
+| `bead` | The bead is readable and its `bead_id` and `run_id` match |
+| `records` | The run passes `runners/validate.py` ([schema](../policies/ledger-schema.md)) |
+| `facts` | Tax year, property, currency, and total are present, well formed, and have page evidence |
+| `paths` | Every path resolves inside its allowed folder, and the source matches the ledger |
+| `hashes` | The original, staged copy, bead, and ledger agree, and this is the newest attempt |
+| `archive_path` | The planned path is free, or already holds the same file |
+
+The script checks that evidence is present, not that it is true. That is step 2.
 
 ## 2. Judgment
 

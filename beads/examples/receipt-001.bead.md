@@ -28,6 +28,8 @@ Archive this receipt under the right property and tax year, or quarantine it wit
 
 Totals are decimal strings, never floats. Refunds are negative. Unknown values are `null`.
 
+`runners/critic.py` reads this file. Header values are literal, so do not add quotes or comments to them (`status` is not read). Property is lowercase with hyphens. Evidence for required facts starts with the page, such as `p1:`. Write a `|` inside a cell as `\|`.
+
 ## Done when
 
 - [ ] Critic verdict is `PASS`
