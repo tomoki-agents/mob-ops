@@ -2,6 +2,8 @@
 
 A home agent you message from your phone. A Navigator runs a small team of agents on a local model. It is also a learning lab: which agent patterns work when memory and speed are limited?
 
+**Picking up where we left off?** Start with [HANDOFF.md](HANDOFF.md).
+
 **Read first:** [docs/design.md](docs/design.md) is the plan. [policies/guardrails.md](policies/guardrails.md) always wins.
 
 ## Where things stand
