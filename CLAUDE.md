@@ -32,6 +32,7 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 - Explain things to the user as in [talking-to-you.md](policies/talking-to-you.md): short, high level, plain words.
 - Agree on the design before writing code. Build the smallest step that teaches us something.
 - Use code where code works. Call the model only for judgment.
+- One Gherkin scenario per branch, at most 5 lines, agreed with the user first. If it needs two, split the work.
 - Commits: Conventional Commits, small, with one short trade-off. Never push without asking.
 - After changing a prompt or role file, also run `python3 practice/critic_test.py` with the real model.
 - Test with made-up files in temporary folders, never the real NAS.
