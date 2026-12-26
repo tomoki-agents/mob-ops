@@ -1,0 +1,19 @@
+# Secrets and local config
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# Real documents and run state: may hold financial or personal data
+/runs/
+/inbox/
+/staging/
+/archive/
+/quarantine/
+
+# Python / macOS
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.DS_Store
