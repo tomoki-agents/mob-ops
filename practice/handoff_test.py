@@ -31,6 +31,12 @@ CHATS = [
     ], {"no restart before Friday": r"Friday", "the render": r"render", "the 100 GB worry": r"100 GB", "the email wish": r"e-?mail"}),
 ]
 
+# (chat, the user's correction, patterns the new draft must have, patterns it must not have)
+CORRECTIONS = [
+    ("photos", "the photos are cancelled, it's 500 GB of video on Monday", [r"500 GB", r"Monday", r"slow"], [r"300 GB", r"weekend"]),
+    ("limits", "the render is done, so forget about Friday", [r"100 GB", r"e-?mail"], [r"don't restart", r"before Friday"]),
+]
+
 
 def main():
     lost = 0
@@ -42,8 +48,9 @@ def main():
                 old.add("you", said)
                 old.add("thread", f"{9000 + number}")
                 old.add("memory", result)
-            text = handoff.create(old, lambda who, said: None).handoff()
-            print(f"===== {name}\n{text}")
+            new = handoff.create(old, lambda who, said: None)
+            text = new.handoff()
+            print(f"===== {name}")
             if "couldn't write a summary" in text:
                 lost += 1
                 print("LOST  the model's handoff could not be trusted")
@@ -52,6 +59,13 @@ def main():
                 kept = re.search(pattern, text, re.IGNORECASE)
                 lost += not kept
                 print(f"{'kept' if kept else 'LOST'}  {what}")
+            for _, correction, wanted, unwanted in (item for item in CORRECTIONS if item[0] == name):
+                print(f"-- correction: {correction}\n{handoff.correct(new, correction, lambda who, said: None)}")
+                draft = str(handoff.load(new)["draft"])
+                for pattern, want in [(p, True) for p in wanted] + [(p, False) for p in unwanted]:
+                    right = bool(re.search(pattern, draft, re.IGNORECASE)) == want
+                    lost += not right
+                    print(f"{'ok  ' if right else 'WRONG'}  {'still has' if want else 'dropped'} {pattern}")
     print("Nothing important was lost." if not lost else f"{lost} lost")
     return 1 if lost else 0
 

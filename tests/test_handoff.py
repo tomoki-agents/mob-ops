@@ -88,6 +88,64 @@ class HandoffTest(unittest.TestCase):
     def test_empty_next_step_is_replaced(self):
         self.assertIn("**Next step:** Nothing planned.", self.hand_off({**DRAFT, "next": "[]"}).handoff())
 
+    def talk(self, new, *typed, drafts=()):
+        """Type into the new session. Returns what was sent on as ordinary questions."""
+        questions, script = [], list(drafts)
+
+        def write(source, given, show, why):
+            self.prompts.append(given)
+            answer = script.pop(0)
+            if isinstance(answer, BaseException):
+                raise answer
+            return answer
+
+        def run(home, question, show, started, note):
+            questions.append(question)
+            self.note = note
+            return "done", mock.Mock(memory="Asked: something")
+        with mock.patch("builtins.input", side_effect=[*typed, "/close"]), mock.patch.object(request, "run", run), \
+                mock.patch.object(handoff, "write", write), contextlib.redirect_stdout(io.StringIO()) as out:
+            session.chat(new, None, lambda: None, None)
+        self.screen = out.getvalue()
+        return questions
+
+    def test_plan_is_short_and_go_runs_the_next_step(self):
+        new = self.hand_off(DRAFT)
+        self.assertEqual(self.talk(new), [])                      # nothing happens until the user replies
+        self.assertIn("Is this right? Say go to start, or re-plan", self.screen)
+        self.assertLess(len(self.screen.split()), 80)
+        self.assertEqual(self.talk(new, "go"), ["Check the disk again."])
+        self.assertEqual(self.talk(new, "go"), ["go"])            # the plan is settled, so this is ordinary text
+
+    def test_replan_saves_the_correction_and_asks_again(self):
+        fixed = {**DRAFT, "doing": "Checking if 500 GB of video will fit."}
+        for typed in (("re-plan", "it's 500 GB of video"), ("no, it's 500 GB of video",), ("replan: it's 500 GB of video",)):
+            with self.subTest(typed=typed):
+                new = self.hand_off(DRAFT)
+                self.assertEqual(self.talk(new, *typed, drafts=[fixed]), [])
+                self.assertIn("500 GB of video will fit", self.screen)
+                self.assertIn("- it's 500 GB of video", new.handoff())
+                self.assertEqual(new.waiting(), ("plan", "check"))
+
+    def test_correction_survives_a_bad_rewrite_and_a_failure(self):
+        new = self.hand_off(DRAFT)
+        self.talk(new, "no, it's Friday", drafts=[None])
+        self.assertIn("- it's Friday", new.handoff())
+        self.assertIn("300 GB of photos will fit", new.handoff())
+        before = new.handoff()
+        self.talk(new, "no, Sunday", drafts=[model.ModelError("No model.")])
+        self.assertEqual((new.handoff(), new.waiting()), (before, ("plan", "change")))
+
+    def test_an_ordinary_question_skips_the_plan_check(self):
+        new = self.hand_off(DRAFT)
+        self.assertEqual(self.talk(new, "how is my memory?", "nothing else"), ["how is my memory?", "nothing else"])
+        self.assertIn("300 GB", self.note)
+
+    def test_go_without_a_next_step_asks(self):
+        for draft in ({**DRAFT, "next": ""}, {"nonsense": 1}):
+            self.assertEqual(self.talk(self.hand_off(draft), "go"), [])
+            self.assertIn("What would you like to look at first?", self.screen)
+
     def test_second_handoff_builds_on_the_first(self):
         second = self.hand_off(DRAFT)
         third = self.hand_off(DRAFT, source=second)

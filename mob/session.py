@@ -11,6 +11,7 @@ NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,29}")
 REMEMBERED = 3  # how many past requests the Navigator is told about
 ROLL_AFTER = 10  # requests before offering a fresh session, and before offering again
 GO, NOT_YET = {"go", "yes", "y"}, {"no", "n", "not yet"}
+CHANGE = re.compile(r"(?:re-?plan|no)\b[\s,.:!-]*(.*)", re.IGNORECASE | re.DOTALL)
 SHOWN = 20      # how much of the old chat to print when coming back
 HELP = "/leave  step away, it keeps running\n/close  shut this session, the chat is saved\n/help   show this"
 
@@ -79,10 +80,14 @@ class Session:
             count = 0 if entry["who"] == "roll" else count + (entry["who"] == "thread")
         return count >= ROLL_AFTER
 
-    def offer_is_open(self):
-        """True if the user has not replied to the offer yet, even after a close and resume."""
+    def waiting(self):
+        """What the chat is waiting for, even after a close and resume: an offer, a plan check, or nothing."""
         history = self.history()
-        return bool(history) and history[-1] == {"who": "roll", "text": "offered"}
+        last = history[-1] if history else {"who": ""}
+        return (last["who"], last["text"]) if last["who"] in ("roll", "plan") else None
+
+    def offer_is_open(self):
+        return self.waiting() == ("roll", "offered")
 
     def threads(self):
         return [entry["text"] for entry in self.history() if entry["who"] == "thread"]
@@ -142,7 +147,8 @@ def chat(session, leave, close, move):
         elif session.offer_is_open() and question.lower().strip(".! ") in GO | NOT_YET:
             reply_to_offer(session, question, move)
         elif question:
-            answer(session, question)
+            if not (session.waiting() or ("",))[0] == "plan" or not reply_to_plan(session, question):
+                answer(session, question)
             if session.time_to_roll():
                 offer(session)
 
@@ -157,6 +163,39 @@ def offer(session):
     tell(session, f"We've covered a lot here, and I only remember the last {REMEMBERED} requests.\n"
                   "Want to start a fresh session? Say go, or just keep chatting.")
     session.add("roll", "offered")
+
+
+def reply_to_plan(session, reply):
+    """Handle go, re-plan, or a correction. Returns False if the user just asked something else."""
+    from . import handoff  # Here, because handoff also needs this file.
+    change = CHANGE.fullmatch(reply)
+    if session.waiting() == ("plan", "change"):
+        correction = reply
+    elif reply.lower().strip(".! ") in GO:
+        draft = handoff.load(session)["draft"]
+        if draft and draft["next"] != handoff.NOTHING:
+            answer(session, draft["next"], said=reply)
+        else:
+            session.add("you", reply)
+            tell(session, "Great. What would you like to look at first?")
+        return True
+    elif change:
+        correction = change.group(1).strip()
+    else:
+        return False
+    session.add("you", reply)
+    if not correction:
+        tell(session, "What should I change?")
+        session.add("plan", "change")
+        return True
+    print(color.paint("      (changing the plan)", color.QUIET), flush=True)
+    try:
+        tell(session, handoff.correct(session, correction, progress))
+        session.add("plan", "check")
+    except (KeyboardInterrupt, thread.Busy, model.ModelError) as exc:
+        tell(session, f"{exc or 'Stopped.'} The plan is unchanged. What should I change?")
+        session.add("plan", "change")
+    return True
 
 
 def reply_to_offer(session, reply, move):
@@ -181,9 +220,9 @@ def reply_to_offer(session, reply, move):
         tell(session, "OK, let's carry on.")
 
 
-def answer(session, question):
+def answer(session, question, said=None):
     note = session.note()
-    session.add("you", question)
+    session.add("you", said or question)
     try:
         message, mob = request.run(session.home, question, progress, lambda number: session.add("thread", number), note)
         if mob.memory:
