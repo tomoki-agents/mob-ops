@@ -1,6 +1,6 @@
 # Ledger and Lease Schema (v1)
 
-This is the contract for the future Python validators. All files live in `runs/<run-id>/` on local disk.
+Checked by `python3 runners/validate.py runs/<run-id>`. All files live in `runs/<run-id>/` on local disk.
 
 ## Common rules
 
@@ -33,6 +33,13 @@ One line per **completed** mutation. Append-only, written by the Driver.
 ```
 
 **Write order:** check lease → change file → re-hash `dst` → append line → `fsync`.
+
+**Across lines:**
+
+- Each epoch has one owner. The current epoch and owner match `lease.json`, and its writes fall inside the lease period.
+- A bead keeps the same `sha256` throughout and has at most one `archive` or `quarantine` line, which must be its last.
+- A move out of `staging/` needs an earlier `stage` line for that bead and path.
+- No `dst` appears twice.
 
 **Crash recovery:** a crash can leave a changed file with no ledger line. Before repeating a step, check `dst`. If it has the expected hash, append the missing line instead of redoing the work.
 

@@ -12,7 +12,7 @@ Run these first. Do not use model judgment to override a failure.
 
 - [ ] Every path resolves inside the allowlist
 - [ ] Staged SHA-256 matches the original, the bead, and the ledger
-- [ ] Ledger and lease match the [schema](../policies/ledger-schema.md)
+- [ ] `python3 runners/validate.py runs/<run-id>` exits 0 ([schema](../policies/ledger-schema.md))
 - [ ] Tax year, property, currency, and total are present, each with evidence
 - [ ] The planned archive path is free, or already holds the same hash
 
