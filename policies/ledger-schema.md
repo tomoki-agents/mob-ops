@@ -61,6 +61,7 @@ One JSON object holding the current lease, not a log.
 ```
 
 - Acquire, renew, and release while holding an exclusive `flock` on `lease.lock`. Replace `lease.json` atomically (temp file, then rename).
+- Archiving also holds `archive.lock` in the folder that contains the runs, because every run shares `archive/`. Keep all runs in one folder.
 - Acquire only if there is no lease, or it is released or expired.
 - Check `owner`, `epoch`, and remaining time before every mutation. Renew first if the step might outlast the lease.
 

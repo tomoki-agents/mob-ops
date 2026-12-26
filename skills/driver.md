@@ -26,13 +26,20 @@ Set the variables in `.env.example` in the environment first; `.env` is not load
 python3 runners/driver.py acquire runs/<run-id> --owner <owner>     # prints the epoch
 python3 runners/driver.py stage   runs/<run-id> --owner <owner> --epoch <n> \
   --bead <bead_id> --attempt <n> --src 'inbox/<file>' --sha256 <hash from bead>
+python3 runners/driver.py archive    runs/<run-id> --owner <owner> --epoch <n> --bead <bead_id> --attempt <n>
+python3 runners/driver.py quarantine runs/<run-id> --owner <owner> --epoch <n> --bead <bead_id> --attempt <n>
 python3 runners/driver.py renew   runs/<run-id> --owner <owner> --epoch <n>
 python3 runners/driver.py release runs/<run-id> --owner <owner> --epoch <n>
 ```
 
-`stage` renews the lease, logs its own failures, and is safe to repeat after a crash. `AttemptFailed` means the attempt is used up; any other error does not use one. After a `RETRY` verdict, log the failure yourself before staging again.
+All three file commands renew the lease, log their own failures, and are safe to repeat after a crash.
 
-There is no command for `archive` or `quarantine` yet. Stop there; do not move files by hand.
+- `archive` needs a `PASS` in `critic.md` for this attempt, and uses the `archive_path` given there.
+- `quarantine` needs a `QUARANTINE` there. It moves the staged file. If nothing was staged for this attempt, add `--src` and `--sha256` to copy from `inbox/`.
+- `AttemptFailed` means the step failed and was logged. Do not repeat it, except to resume `archive` or `quarantine` after `lease_lost` with a new lease. Other errors do not use an attempt.
+- After a `RETRY` verdict, log the failure yourself before staging again.
+
+If `archive/` already holds the same file, `archive` logs it as done and leaves the staged copy in place.
 
 ## Stop when
 

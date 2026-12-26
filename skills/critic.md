@@ -31,7 +31,10 @@ Only if all checks pass: does the quoted evidence support each fact, and does th
 ```markdown
 # Critic: <bead_id>, attempt <n>
 - verdict:
+- archive_path: <PASS only>
 - failed_checks:
 - reason:
 - required_change: <RETRY only>
 ```
+
+The Driver's commands read this file. Write one section per bead and attempt, replacing any earlier section for the same pair, and keep each field on one line. Copy `archive_path` from the bead's `planned_dst`, without quotes or backticks.
