@@ -1,4 +1,4 @@
-"""File helpers shared by the Driver and the Critic's checks."""
+"""File helpers shared by the Scout, Driver, and Critic runners."""
 import hashlib
 
 import validate
