@@ -1,0 +1,44 @@
+"""The digital thread: one folder per request, holding everything that happened."""
+import contextlib
+import fcntl
+import json
+from datetime import datetime, timezone
+
+
+class Busy(Exception):
+    """Another request is running."""
+
+
+@contextlib.contextmanager
+def one_at_a_time(folder):
+    folder.mkdir(parents=True, exist_ok=True)
+    with open(folder / ".lock", "a") as handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise Busy("I'm still working on another request. Try again in a moment.") from None
+        yield
+
+
+class Thread:
+    def __init__(self, folder):
+        numbers = [int(item.name) for item in folder.iterdir() if item.name.isdecimal()]
+        self.id = f"{max(numbers, default=0) + 1:04d}"
+        self.path = folder / self.id
+        self.path.mkdir()
+
+    def log(self, who, what, **details):
+        """Append one step. The log is never rewritten."""
+        line = {"time": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "who": who, "what": what, **details}
+        with open(self.path / "log.jsonl", "a", encoding="utf-8") as handle:
+            handle.write(json.dumps(line, ensure_ascii=False) + "\n")
+
+    def save_facts(self, facts):
+        (self.path / "facts.json").write_text(json.dumps(facts, indent=2) + "\n", encoding="utf-8")
+
+    def note(self, goal, decisions, next_step):
+        """Rewrite the note: it says what is true now."""
+        lines = [f"# {self.id}", "", f"**Goal:** {goal}", "", "**Decisions**", ""]
+        lines += [f"- {item}" for item in decisions] + ["", f"**Next:** {next_step}", ""]
+        (self.path / "note.md").write_text("\n".join(lines), encoding="utf-8")

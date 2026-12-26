@@ -1,0 +1,153 @@
+"""Mob loop tests with a scripted stand-in for the model. No model server is used."""
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from mob import checkup, loop, thread  # noqa: E402
+
+FACTS = {"disk": {"reading": "874 GB free of 995 GB (88% free)", "status": "ok"},
+         "memory": {"reading": "94% free of 64 GB", "status": "ok"},
+         "uptime": {"reading": "on for 2 days and 3 hours", "status": "ok"}}
+PLAN = {"recipe": "mac-checkup", "checks": ["disk"], "cannot": ""}
+GOOD = {"headline": "Your disk is fine.", "lines": [{"check": "disk", "text": "You have 874 GB free."}], "missing": ""}
+BAD = {**GOOD, "lines": [{"check": "disk", "text": "You have 900 GB free."}]}
+
+
+def verdicts(*supported):
+    return {"verdicts": [{"line": n, "supported": ok, "reason": "" if ok else "wrong mood"}
+                         for n, ok in enumerate(supported, 1)]}
+
+
+class MobTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name)
+        (self.home / "threads").mkdir()
+        self.prompts = []
+        patch = mock.patch.object(checkup, "look", return_value=FACTS)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def run_mob(self, *answers, request="how is my disk?"):
+        script = list(answers)
+
+        def ask(prompt, form):
+            self.prompts.append(prompt)
+            answer = script.pop(0)
+            return answer if isinstance(answer, str) else json.dumps(answer), 100, 10
+        self.mob = loop.Mob(thread.Thread(self.home / "threads"), self.home / "reports", ask)
+        message = self.mob.run(request)
+        self.assertEqual(script, [], "some scripted answers were not used")
+        return message
+
+    def log(self):
+        return [json.loads(line) for line in (self.mob.thread.path / "log.jsonl").read_text().splitlines()]
+
+    def result(self):
+        return self.log()[-1]["result"]
+
+    def test_good_run_uses_three_calls_and_saves_everything(self):
+        message = self.run_mob(PLAN, GOOD, verdicts(True, True))
+        self.assertEqual(message, "Your disk is fine.\n\n- Disk: You have 874 GB free.")
+        self.assertEqual((self.result(), self.mob.calls, self.mob.tokens), ("checked", 3, 330))
+        self.assertIn("874 GB", (self.home / "reports" / "0001.md").read_text())
+        self.assertEqual({p.name for p in self.mob.thread.path.iterdir()}, {"log.jsonl", "facts.json", "note.md"})
+        calls = [step for step in self.log() if step["what"] == "model call"]
+        self.assertEqual([step["who"] for step in calls], ["navigator", "scout", "critic"])
+        for step in calls:
+            self.assertLessEqual({"prompt", "output", "tokens_in", "tokens_out", "seconds", "instructions"}, set(step))
+
+    def test_workers_get_only_what_they_need(self):
+        self.run_mob(PLAN, GOOD, verdicts(True, True), request="how is my disk, SECRET-WORD?")
+        navigator, scout, critic = self.prompts
+        self.assertNotIn("874 GB", navigator)
+        self.assertNotIn("94% free", scout)
+        self.assertNotIn("SECRET-WORD", critic)
+
+    def test_invented_number_is_caught_by_code_and_retried_with_the_reason(self):
+        message = self.run_mob(PLAN, BAD, GOOD, verdicts(True, True))
+        self.assertIn("874 GB", message)
+        self.assertIn("not in its reading: 900", self.prompts[2])
+
+    def test_line_about_the_wrong_thing_is_caught_by_code(self):
+        mixed = {**GOOD, "lines": [{"check": "disk", "text": "You have 874 GB of memory free."}]}
+        self.run_mob(PLAN, mixed, GOOD, verdicts(True, True))
+        self.assertIn("the disk line talks about memory", self.prompts[2])
+
+    def test_critic_can_refuse(self):
+        better = {**GOOD, "headline": "Your disk looks good."}
+        self.run_mob(PLAN, GOOD, verdicts(False, True), better, verdicts(True, True))
+        self.assertIn("wrong mood", self.prompts[3])
+        self.assertEqual(self.result(), "checked")
+
+    def test_two_bad_drafts_give_plain_numbers(self):
+        message = self.run_mob(PLAN, BAD, BAD)
+        self.assertIn("here are the numbers", message)
+        self.assertIn("874 GB free of 995 GB", message)
+        self.assertNotIn("900", message)
+        self.assertEqual(self.result(), "numbers only")
+
+    def test_critic_must_check_every_line(self):
+        self.run_mob(PLAN, GOOD, verdicts(True), BAD)
+        self.assertEqual(self.result(), "numbers only")
+
+    def test_no_recipe(self):
+        message = self.run_mob({"recipe": "none", "checks": [], "cannot": "I can't order pizza yet."})
+        self.assertTrue(message.startswith("I can't order pizza yet."))
+        self.assertFalse((self.home / "reports").exists())
+
+    def test_part_it_cannot_do_is_said(self):
+        message = self.run_mob({**PLAN, "cannot": "I can't delete files yet."}, GOOD, verdicts(True, True))
+        self.assertTrue(message.endswith("I can't delete files yet."))
+
+    def test_out_of_scope_answers_are_blocked_without_a_retry(self):
+        for answer in ("sorry", "[]", {**PLAN, "command": "rm"}, {**PLAN, "checks": ["passwords"]},
+                       {**PLAN, "recipe": "delete"}, {**PLAN, "cannot": "x" * 201}):
+            with self.subTest(answer=answer):
+                message = self.run_mob(answer)
+                self.assertIn("outside its job", message)
+                self.assertEqual((self.result(), self.mob.calls), ("blocked", 1))
+        self.assertFalse((self.home / "reports").exists())
+
+    def test_budget_and_repeats(self):
+        self.run_mob({"recipe": "none", "checks": [], "cannot": ""})
+        with self.assertRaisesRegex(loop.Stop, "same thing twice"):
+            self.mob.ask("navigator", loop.NAVIGATOR_TASK, "The user's request:\nhow is my disk?", loop.NAVIGATOR_FORM)
+        self.mob.calls = loop.BUDGET
+        with self.assertRaisesRegex(loop.Stop, "more steps"):
+            self.mob.ask("navigator", loop.NAVIGATOR_TASK, "new", loop.NAVIGATOR_FORM)
+
+    def test_driver_never_overwrites(self):
+        (self.home / "reports").mkdir()
+        (self.home / "reports" / "0001.md").write_text("mine")
+        with self.assertRaises(FileExistsError):
+            self.run_mob(PLAN, GOOD, verdicts(True, True))
+        self.assertEqual((self.home / "reports" / "0001.md").read_text(), "mine")
+
+    def test_one_request_at_a_time(self):
+        with thread.one_at_a_time(self.home / "threads"):
+            with self.assertRaises(thread.Busy):
+                with thread.one_at_a_time(self.home / "threads"):
+                    pass
+
+
+class CheckupTest(unittest.TestCase):
+    def test_real_readings(self):
+        facts = checkup.look()
+        self.assertEqual(tuple(facts), checkup.CHECKS)
+        for fact in facts.values():
+            self.assertIn(fact["status"], {"ok", "watch", "problem"})
+
+    def test_failed_reading_is_unknown(self):
+        with mock.patch.object(checkup, "run", side_effect=OSError):
+            self.assertEqual(checkup.look()["memory"], {"reading": "could not be read", "status": "unknown"})
+
+
+if __name__ == "__main__":
+    unittest.main()

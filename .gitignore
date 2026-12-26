@@ -6,6 +6,8 @@
 
 # Real documents and run state: may hold financial or personal data
 /runs/
+/threads/
+/reports/
 /inbox/
 /staging/
 /archive/
