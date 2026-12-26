@@ -289,7 +289,7 @@ The model never adds up money, restarts a service, or installs an update.
 3. Navigator + Scout + Critic read practice receipts into a thread, with recording on from the first run. Nothing is filed.
 4. Run experiments #1 and #2.
 5. First Coach retrospective, on the practice runs.
-6. Driver files to the NAS, reusing the code already in this repo.
+6. Driver files to the NAS. Write it small and fresh; the older version in git history (up to commit `19a0f65`) has ideas worth borrowing.
 7. Chat page over Tailscale.
 8. Morning homelab note, growing out of the Mac check-up: the first test that a new skill needs no changes to the mob.
 9. Reolink.

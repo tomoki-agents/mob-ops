@@ -8,7 +8,7 @@
 ## Does
 
 1. Check that the plan is approved for its lane. The Careful lane needs the user's yes.
-2. Run the filing tools. This is plain code and rarely needs the model.
+2. Run the approved tool. This is plain code and rarely needs the model.
 3. Confirm that the copy is identical, then record it.
 
 ## Never
@@ -20,6 +20,6 @@
 
 **Stops when:** the plan is unclear, something is already there, or a check fails. It reports back and does not improvise.
 
-The tools are described in [filing tools](../docs/filing-tools.md).
+**Today** it only saves reports in `reports/`. The NAS tools are not built yet.
 
 Follows [guardrails](../policies/guardrails.md) and [how we talk to the user](../policies/talking-to-you.md).
