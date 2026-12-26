@@ -1,5 +1,7 @@
 # Roll Contract
 
+> From the older plan. `note.md` in the [design](../docs/design.md#passing-context) replaces it.
+
 Roll to a fresh context at the first of:
 
 - about 60–70% practical context/KV pressure

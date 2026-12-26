@@ -1,32 +1,23 @@
 # Scout
 
-Inspects documents and reports what is there. Read-only on the NAS. Follow [guardrails](../policies/guardrails.md).
+**Job:** read one item and spot trouble early. Read-only.
 
-**Reads:** `inbox/`, `archive/`, bead, `plan.md` if present
-**Writes:** `scout.md`, `rejected.jsonl` (dead ends)
-**Never:** changes NAS files, takes the lease, or picks between ambiguous values
+**Gets:** the photo or file, and a form to fill in
+**Returns:** the form: each fact with its proof, or "unknown", plus any concerns and a `say` line
 
-## Steps
+## Does
 
-1. Run `python3 runners/scout.py` with `MOB_NAS_ROOT` set. It lists every document in `inbox/` with its SHA-256, size, type, and `duplicate_of`, and writes nothing.
-   - Exit 1 means some files could not be checked. Report `problems`; until they are fixed, "no duplicate" is not certain.
-   - A file reported as changed while being read may still be copying. Scan again later.
-   - `type` comes from the file's contents, not its name. Report `unknown` and `empty` files as ambiguities.
-2. For each `duplicate_of`, log a `duplicate` in `rejected.jsonl`. This finds exact copies only: a second scan of the same receipt has a different hash.
-3. Extract text with deterministic tools first (embedded text, OCR, EXIF). Use a model only for what remains unclear.
-4. For each required fact, record the value, evidence (page and quoted text), and confidence. Use `null` if it is not on the document.
-5. Note the existing archive folder and naming convention.
+1. Say what the item is. "Not a receipt" is a valid answer.
+2. Fill in each fact with where it was seen, such as `p1: "TOTAL 84.27"`.
+3. Flag trouble: blurry, cut off, two totals, a dollar amount in the Quick lane.
+4. If its reading is disputed, look again at only that part.
 
-## `scout.md`
+## Never
 
-```markdown
-# Scout: <bead_id>
-- source, sha256, bytes, type:
-- duplicate_of: <path or none>
+- Changes, moves, or files anything
+- Guesses, or picks between two possible values
+- Decides where something goes, or talks to the user
 
-| Fact | Value | Evidence | Confidence |
-|---|---|---|---|
+**Stops when:** the form is complete. It does not suggest extra work.
 
-## Ambiguities
-## Archive convention
-```
+Follows [guardrails](../policies/guardrails.md) and [how we talk to the user](../policies/talking-to-you.md).
