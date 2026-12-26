@@ -111,6 +111,7 @@ class Mob:
             raise Stop("This took more steps than it should, so I stopped.")
         self.seen.add(key)
         self.calls += 1
+        self.thread.log(role, "started")
         started = time.time()
         text, tokens_in, tokens_out = self.model(prompt, shape)
         seconds = round(time.time() - started, 2)

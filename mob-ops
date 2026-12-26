@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Ask your local mob a question."""
 import argparse
+import signal
 import sys
 from pathlib import Path
 
 HOME = Path(__file__).resolve().parent
 sys.path.insert(0, str(HOME))
-from mob import loop, model, thread  # noqa: E402
+from mob import loop, model, thread, watch  # noqa: E402
 
-LATER = {"watch": "watch the agents work in tmux", "resume": "continue a request that stopped",
+LATER = {"resume": "continue a request that stopped",
          "roll": "squeeze a long session into a short note", "coach": "review past requests and suggest one change"}
 
 
@@ -17,11 +18,20 @@ def show(who, text):
     print(f"  {who:<10} {text}", file=sys.stderr, flush=True)
 
 
+def interrupted(*_):
+    raise KeyboardInterrupt
+
+
 def main(args):
     parser = argparse.ArgumentParser(
         prog="mob-ops", description="Ask your local mob a question. Everything stays on this Mac.",
         epilog='Example: mob-ops "how is my Mac doing?"')
     parser.add_argument("question", nargs="*", help="what you want to know, in quotes")
+    parser.add_argument("--watch", action="store_true", help="see each agent work in its own tmux pane")
+    # Used by the watch window itself.
+    parser.add_argument("--left", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--pane", choices=watch.PANES, help=argparse.SUPPRESS)
+    parser.add_argument("--after", type=int, default=0, help=argparse.SUPPRESS)
     coming = parser.add_argument_group("not built yet")
     for name, text in LATER.items():
         coming.add_argument(f"--{name}", action="store_true", help=text)
@@ -31,12 +41,30 @@ def main(args):
             print(f"--{name} isn't built yet.", file=sys.stderr)
             return 2
     question = " ".join(opts.question).strip()
+    if opts.pane:
+        try:
+            watch.pane(HOME / "threads", opts.pane, opts.after)
+        except KeyboardInterrupt:
+            return 0
+    if opts.left:
+        watch.left(HOME / "mob-ops", question)
+        return 0
+    if opts.watch:
+        try:
+            watch.open_window(HOME / "mob-ops", question, thread.last_number(HOME / "threads"))
+        except watch.WatchError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+        return 0
     if not question:
         parser.print_help()
         return 2
     if len(question) > 2000:
         print("That's a bit long for me. Try a shorter question.", file=sys.stderr)
         return 2
+    # Closing a window sends a hang-up. Treat it like Ctrl-C, so the model server is stopped too.
+    for name in (signal.SIGHUP, signal.SIGTERM):
+        signal.signal(name, interrupted)
     try:
         with thread.one_at_a_time(HOME / "threads"):
             current = thread.Thread(HOME / "threads")

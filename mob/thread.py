@@ -20,10 +20,16 @@ def one_at_a_time(folder):
         yield
 
 
+def last_number(folder):
+    """The newest thread's number, or 0 if there are none."""
+    if not folder.is_dir():
+        return 0
+    return max((int(item.name) for item in folder.iterdir() if item.name.isdecimal()), default=0)
+
+
 class Thread:
     def __init__(self, folder):
-        numbers = [int(item.name) for item in folder.iterdir() if item.name.isdecimal()]
-        self.id = f"{max(numbers, default=0) + 1:04d}"
+        self.id = f"{last_number(folder) + 1:04d}"
         self.path = folder / self.id
         self.path.mkdir()
 

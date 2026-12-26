@@ -7,7 +7,8 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 ## Where things stand
 
 - **Working:** `./mob-ops "how is my Mac doing?"`. Navigator, Scout, Critic, and Driver run a read-only Mac check-up on Gemma 4.
-- **Not built:** `--watch`, `--resume`, `--roll`, `--coach`, the chat page, and any NAS or camera access.
+- **Working:** `./mob-ops --watch "question"` shows each agent in its own tmux pane. The panes only read the thread's log.
+- **Not built:** follow-up memory in the chat, `--resume`, `--roll`, `--coach`, the chat page, and any NAS or camera access.
 - **Tested:** two local models on made-up receipts. See the [results](practice/README.md).
 - **Built and tested:** the receipt [filing tools](docs/filing-tools.md) in `runners/`, which the Driver will use later.
 - **Next:** step 2 of the [build order](docs/design.md#build-order).
