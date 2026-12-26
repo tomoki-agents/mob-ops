@@ -1,4 +1,4 @@
-"""Lease and staging tests. They use temporary folders only, never a real NAS."""
+"""Lease and Driver tests. They use temporary folders only, never a real NAS."""
 import contextlib
 import hashlib
 import io
@@ -54,6 +54,16 @@ class Base(unittest.TestCase):
         args = {"owner": "driver-1", "epoch": 1, "bead_id": "receipt-1", "attempt": 1,
                 "src": "inbox/scan.pdf", "sha256": SHA, "now": self.clock, **changes}
         return driver.stage(self.nas, self.run_dir, **args)
+
+    def verdict(self, verdict, bead="receipt-1", attempt=1, path="archive/2026/a.pdf"):
+        (self.run_dir / "critic.md").write_text(
+            f"# Critic: {bead}, attempt {attempt}\n- verdict: {verdict}\n"
+            f"- archive_path: {path}\n- failed_checks:\n- reason: test\n")
+
+    def finish(self, action, **changes):
+        args = {"owner": "driver-1", "epoch": 1, "bead_id": "receipt-1", "attempt": 1,
+                "now": self.clock, **changes}
+        return action(self.nas, self.run_dir, **args)
 
     def lines(self, name):
         file = self.run_dir / name
@@ -269,8 +279,189 @@ class StageTest(Base):
             self.assertEqual(run("stage", *me, "--bead", "receipt-1", "--attempt", "1",
                                  "--src", "inbox/scan.pdf", "--sha256", SHA)[0], 0)
             self.assertEqual(run("renew", *me)[0], 0)
+            step = (*me, "--bead", "receipt-1", "--attempt", "1")
+            self.assertEqual(run("archive", *step)[0], 1)
+            self.verdict("QUARANTINE")
+            self.assertEqual(run("quarantine", *step)[0], 0)
             self.assertEqual(run("release", *me)[0], 0)
         self.assertValid()
+
+
+class FinishTest(Base):
+    def setUp(self):
+        super().setUp()
+        self.archived = self.nas / "archive" / "2026" / "a.pdf"
+        self.quarantined = self.nas / "quarantine" / "run-1" / "scan.pdf"
+        self.acquire()
+
+    def assertStops(self, reason, action, **changes):
+        with self.assertRaises(driver.AttemptFailed) as caught:
+            self.finish(action, **changes)
+        self.assertEqual(caught.exception.reason, reason)
+        self.assertEqual(self.lines("rejected.jsonl")[-1]["reason"], reason)
+
+    def assertRefused(self, message, action, **changes):
+        before = self.lines("rejected.jsonl"), self.lines("ledger.jsonl")
+        with self.assertRaisesRegex(driver.DriverError, message):
+            self.finish(action, **changes)
+        self.assertEqual((self.lines("rejected.jsonl"), self.lines("ledger.jsonl")), before)
+
+    def test_archive_moves_and_repeats_safely(self):
+        self.stage()
+        self.verdict("PASS")
+        record = self.finish(driver.archive)
+        self.assertEqual(self.finish(driver.archive), record)
+        self.assertEqual(self.archived.read_bytes(), DATA)
+        self.assertFalse(self.staged.exists())
+        self.assertEqual(self.source.read_bytes(), DATA)
+        self.assertEqual(len(self.lines("ledger.jsonl")), 2)
+        self.assertValid()
+        self.verdict("QUARANTINE")
+        self.assertRefused("already archived", driver.quarantine)
+
+    def test_archive_needs_a_clear_pass(self):
+        self.stage()
+        self.assertRefused("exactly one", driver.archive)
+        for verdict in ("RETRY", "QUARANTINE", "", "PASS?"):
+            self.verdict(verdict)
+            self.assertRefused("not PASS", driver.archive)
+        for wrong in ({"attempt": 2}, {"bead": "receipt-2"}):
+            self.verdict("PASS", **wrong)
+            self.assertRefused("exactly one", driver.archive)
+        self.verdict("PASS")
+        critic = self.run_dir / "critic.md"
+        good = critic.read_text()
+        for bad in (good + good, good + "- verdict: RETRY\n"):
+            critic.write_text(bad)
+            self.assertRefused("exactly one", driver.archive)
+        self.assertTrue(self.staged.exists())
+        self.assertFalse((self.nas / "archive").exists())
+
+    def test_archive_paths_outside_the_allowlist(self):
+        for number, path in enumerate(("archive/../inbox/x.pdf", "/tmp/x.pdf", "inbox/x.pdf", "")):
+            with self.subTest(path=path):
+                bead = f"receipt-{number}"
+                (self.nas / "inbox" / f"{number}.pdf").write_bytes(DATA)
+                self.stage(bead_id=bead, src=f"inbox/{number}.pdf")
+                self.verdict("PASS", bead=bead, path=path)
+                self.assertStops("path_denied", driver.archive, bead_id=bead)
+
+    def test_archive_never_overwrites(self):
+        self.stage()
+        self.verdict("PASS")
+        self.archived.parent.mkdir(parents=True)
+        self.archived.write_bytes(b"other")
+        self.assertStops("hash_mismatch", driver.archive)
+        self.assertEqual(self.archived.read_bytes(), b"other")
+        self.assertTrue(self.staged.exists())
+        self.assertRefused("already failed", driver.archive)
+        self.verdict("QUARANTINE")
+        self.finish(driver.quarantine)
+        self.assertValid()
+
+    def test_archive_already_holding_the_same_file(self):
+        self.stage()
+        self.verdict("PASS")
+        self.archived.parent.mkdir(parents=True)
+        self.archived.write_bytes(DATA)
+        self.finish(driver.archive)
+        self.assertTrue(self.staged.exists())
+        self.assertValid()
+
+    def test_changed_staged_file_is_not_moved(self):
+        self.stage()
+        self.staged.write_bytes(b"changed")
+        self.verdict("PASS")
+        self.assertStops("hash_mismatch", driver.archive)
+        self.assertFalse(self.archived.exists())
+
+    def test_crash_after_move_is_recovered(self):
+        self.stage()
+        self.verdict("PASS")
+        with mock.patch.object(driver, "append_line", side_effect=OSError("crash")):
+            with self.assertRaises(OSError):
+                self.finish(driver.archive)
+        self.assertTrue(self.archived.exists())
+        self.clock.tick(900)
+        self.acquire("driver-2")
+        self.finish(driver.archive, owner="driver-2", epoch=2)
+        self.assertValid()
+
+    def test_archive_resumes_after_a_lost_lease(self):
+        self.stage()
+        self.verdict("PASS")
+        self.clock.tick(900)
+        self.assertStops("lease_lost", driver.archive)
+        self.assertTrue(self.staged.exists())
+        self.acquire("driver-2")
+        self.finish(driver.archive, owner="driver-2", epoch=2)
+        self.assertValid()
+
+    def test_two_runs_cannot_take_the_same_archive_path(self):
+        runs, results = [self.run_dir, self.run_dir.parent / "run-2"], []
+        runs[1].mkdir()
+        for number, run in enumerate(runs):
+            self.run_dir = run
+            if number:
+                self.acquire()
+            data = b"receipt %d" % number
+            (self.nas / "inbox" / f"{number}.pdf").write_bytes(data)
+            self.stage(src=f"inbox/{number}.pdf", sha256=hashlib.sha256(data).hexdigest())
+            self.verdict("PASS")
+        real, barrier = os.rename, threading.Barrier(2)
+
+        def slow(src, dst):
+            # Without the shared lock, both runs reach this point together.
+            with contextlib.suppress(threading.BrokenBarrierError):
+                barrier.wait(0.3)
+            real(src, dst)
+
+        def attempt(run):
+            try:
+                driver.archive(self.nas, run, "driver-1", 1, "receipt-1", 1, now=self.clock)
+                results.append("done")
+            except driver.AttemptFailed as exc:
+                results.append(exc.reason)
+        with mock.patch.object(os, "rename", slow):
+            threads = [threading.Thread(target=attempt, args=(run,)) for run in runs]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+        self.assertEqual(sorted(results), ["done", "hash_mismatch"])
+
+    def test_quarantine_moves_the_staged_file(self):
+        self.stage()
+        self.verdict("PASS")
+        self.assertRefused("not QUARANTINE", driver.quarantine)
+        self.verdict("QUARANTINE")
+        record = self.finish(driver.quarantine)
+        self.assertEqual(self.finish(driver.quarantine), record)
+        self.assertEqual(self.quarantined.read_bytes(), DATA)
+        self.assertFalse(self.staged.exists())
+        self.assertValid()
+
+    def test_quarantine_copies_from_inbox_after_the_last_attempt(self):
+        for attempt in (1, 2, 3):
+            self.assertFails("hash_mismatch", attempt=attempt, sha256="0" * 64)
+        self.verdict("QUARANTINE", attempt=3)
+        self.assertRefused("nothing staged", driver.quarantine, attempt=3)
+        self.finish(driver.quarantine, attempt=3, src="inbox/scan.pdf", sha256=SHA)
+        self.assertEqual(self.source.read_bytes(), DATA)
+        self.assertEqual(self.quarantined.read_bytes(), DATA)
+        self.assertNoPartials()
+        self.assertValid()
+
+    def test_old_verdict_does_not_apply_to_a_newer_attempt(self):
+        self.stage()
+        driver.append_line(self.run_dir / "rejected.jsonl", {
+            "v": 1, "ts": "2026-01-15T18:01:00Z", "run_id": "run-1", "bead_id": "receipt-1",
+            "role": "driver", "attempt": 1, "reason": "other", "detail": "RETRY"})
+        self.stage(attempt=2)
+        self.verdict("PASS")
+        self.assertRefused("newest", driver.archive)
+        self.verdict("QUARANTINE")
+        self.assertRefused("newer attempt", driver.quarantine)
 
 
 if __name__ == "__main__":

@@ -32,9 +32,9 @@ def stamp(moment):
 
 
 @contextlib.contextmanager
-def locked(run_dir):
-    """Hold the run's exclusive lock. Not re-entrant: nesting it deadlocks."""
-    with open(Path(run_dir) / "lease.lock", "a") as handle:
+def locked(folder, name="lease.lock"):
+    """Hold an exclusive lock file. Not re-entrant: nesting the same one deadlocks."""
+    with open(Path(folder) / name, "a") as handle:
         fcntl.flock(handle, fcntl.LOCK_EX)
         yield  # Closing the file releases the lock.
 
