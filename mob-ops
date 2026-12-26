@@ -24,7 +24,7 @@ def hang_up(*_):
 
 def ask(question):
     if not question.strip():
-        raise session.SessionError('Ask something, such as: ./mob-ops --ask "how is my Mac doing?"')
+        raise session.SessionError(f'Ask something, such as: {session.command()} --ask "how is my Mac doing?"')
     message, mob = request.run(HOME, question.strip(), show)
     print(f"\n{message}\n", flush=True)
     show("", f"thread {mob.thread.id}: {mob.calls} model calls, {mob.tokens} tokens")
@@ -33,7 +33,7 @@ def ask(question):
 def resume(name):
     names = session.saved(HOME)
     if not names:
-        raise session.SessionError("There are no saved sessions yet. Start one with: ./mob-ops rental")
+        raise session.SessionError(f"There are no saved sessions yet. Start one with: {session.command()} rental")
     if name and name not in names:
         raise session.SessionError(f"There is no session called {ascii(name)}. Saved: {', '.join(names)}")
     watch.open_window(HOME / "mob-ops", name or names[0])
@@ -49,13 +49,13 @@ def close(name):
     if name and name not in names:
         raise session.SessionError(f"{ascii(name)} isn't open. Open now: {', '.join(names)}")
     watch.close(name or names[0])
-    print(f"Closed. Bring it back with: ./mob-ops --resume {name or names[0]}")
+    print(f"Closed. Bring it back with: {session.command()} --resume {name or names[0]}")
 
 
 def main(args):
     parser = argparse.ArgumentParser(
         prog="mob-ops", description="Chat with your local mob. Everything stays on this Mac.",
-        epilog="Example: ./mob-ops rental")
+        epilog=f"Example: {session.command()} rental")
     parser.add_argument("name", nargs="?", help="open a session with this name, or go back to it")
     only = parser.add_mutually_exclusive_group()
     only.add_argument("--resume", nargs="?", const="", metavar="NAME", help="bring back a session (default: the last one)")

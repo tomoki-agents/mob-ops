@@ -7,6 +7,7 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 ## Where things stand
 
 - **Working:** `./mob-ops rental` opens a chat session in tmux, with a pane for each worker. `--close` shuts it, `--resume` brings it back, and `--ask "question"` gives one quick answer.
+- **Install:** `./install.sh` makes `mob-ops` work from any folder. `./install.sh --remove` undoes it.
 - **What it can do:** a read-only Mac check-up on Gemma 4, run by the Navigator, Scout, Critic, and Driver.
 - **Not built:** remembering earlier questions in a chat, `--roll`, `--coach`, the chat page, and any NAS or camera access.
 - **Tested:** two local models on made-up receipts. See the [results](practice/README.md).

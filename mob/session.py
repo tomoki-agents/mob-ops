@@ -1,12 +1,21 @@
 """A named chat that can be closed and picked up again. Everything is in sessions/<name>/chat.jsonl."""
 import json
 import re
+import shutil
+from pathlib import Path
 
 from . import color, model, request, thread
 
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,29}")
 SHOWN = 20      # how much of the old chat to print when coming back
 HELP = "/leave  step away, it keeps running\n/close  shut this session, the chat is saved\n/help   show this"
+
+
+def command():
+    """What the user should type: plain mob-ops once it is installed on the PATH."""
+    found = shutil.which("mob-ops")
+    here = Path(__file__).resolve().parent.parent / "mob-ops"
+    return "mob-ops" if found and Path(found).resolve() == here else "./mob-ops"
 
 
 class SessionError(Exception):
@@ -17,7 +26,7 @@ class Session:
     def __init__(self, home, name):
         if not NAME.fullmatch(name):
             raise SessionError("A session name is one word: small letters, numbers, and dashes, such as rental.\n"
-                               'For one quick question, use: ./mob-ops --ask "your question"')
+                               f'For one quick question, use: {command()} --ask "your question"')
         self.name, self.home = name, home
         self.file = home / "sessions" / name / "chat.jsonl"
 
