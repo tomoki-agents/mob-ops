@@ -1,6 +1,6 @@
 # Home Mob: Design
 
-**Status:** draft for review. Until it is approved, `CLAUDE.md` still describes the older plan.
+**Status:** working design. No agents are built yet. We change it as we learn.
 
 **Goal:** a home agent you message from your phone. A Navigator plans and delegates to workers, all on one Mac (Mac Studio, M4 Max, 64GB). We learn which agent patterns work when memory and speed are limited.
 
@@ -178,6 +178,10 @@ A new skill should not need changes to the mob. The homelab note and Reolink are
 
 ## Guardrails
 
+The full rules are in [guardrails](../policies/guardrails.md), with one strict scope per role in [skills/](../skills/).
+
+- **If it is not listed, it is not allowed.** Going out of scope stops the request.
+- **One voice, plain words.** Only the Navigator talks to you, and it [keeps it short](../policies/talking-to-you.md).
 - **Tools enforce the rules, not prompts.** The Scout has no write tool, so it cannot write.
 - **Originals are never changed or overwritten.**
 - **Missing facts are asked about, never guessed.**
@@ -257,7 +261,6 @@ Practice examples include things it should refuse, such as a photo that is not a
 **Experiment #1: does the mob beat one agent?** One agent does the whole job alone. The mob must be more accurate by enough to justify its extra tokens.
 
 **Experiment #2: is a second model worth it?**
-
 
 - **A:** the chosen model reads twice, separately.
 - **B:** the chosen model reads once, then Qwen3.6 reads as auditor. If Qwen4 is chosen, Gemma is the auditor instead.
