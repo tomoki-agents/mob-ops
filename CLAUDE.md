@@ -7,7 +7,7 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 ## Where things stand
 
 - **Working:** `./mob-ops rental` opens a chat session in tmux, with a pane for each worker. `--close` shuts it, `--resume` brings it back, and `--ask "question"` gives one quick answer.
-- **Install:** `./install.sh` makes `mob-ops` work from any folder. `./install.sh --remove` undoes it.
+- **Install:** `./install.sh` makes `mob-ops` work from any folder, and in zsh turns on Tab for session names (a marked block in `~/.zshrc`). `./install.sh --remove` undoes both.
 - **What it can do:** a read-only Mac check-up on Gemma 4, run by the Navigator, Scout, Critic, and Driver.
 - **Memory:** the Navigator gets a short note about the last 3 requests, never the whole chat. Workers get only the request, spelled out in full.
 - **Handoff:** after 10 requests it offers a fresh session. On "go", `rental` closes and `rental-2` opens with a short `handoff.md`. It shows the plan and waits: go, or re-plan.
@@ -24,6 +24,7 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 | Folder | Holds |
 |---|---|
 | `mob-ops`, `mob/` | The command, the loop, and the Mac check-up |
+| `completions/` | What the Tab key offers in zsh |
 | `docs/` | Design and tool reference |
 | `practice/` | Made-up receipts, answers, and the model test |
 | `skills/` | One strict scope per role: Navigator, Scout, Critic, Driver, Coach |

@@ -65,6 +65,7 @@ def main(args):
                       help=f"delete chats and logs not used in {cleanup.DAYS} days; asks first")
     # Used by the session window itself.
     only.add_argument("--chat", action="store_true", help=argparse.SUPPRESS)
+    only.add_argument("--names", choices=("resume", "close"), help=argparse.SUPPRESS)  # For the Tab key.
     only.add_argument("--pane", choices=watch.PANES, help=argparse.SUPPRESS)
     coming = parser.add_argument_group("not built yet")
     for name, text in LATER.items():
@@ -82,6 +83,8 @@ def main(args):
             resume(opts.resume)
         elif opts.close is not None:
             close(opts.close)
+        elif opts.names:
+            print("\n".join(watch.choices(HOME, opts.names)))
         elif opts.clean_up:
             print(cleanup.run(HOME))
         elif opts.ask is not None:

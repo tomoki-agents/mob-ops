@@ -193,5 +193,21 @@ class SessionTest(unittest.TestCase):
                 session.Session(self.home, bad)
 
 
+
+class ChoicesTest(unittest.TestCase):
+    def test_tab_offers_open_and_closed_sessions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            for number, name in enumerate(("homelab", "rental")):
+                session.Session(home, name).create()
+                os.utime(home / "sessions" / name / "chat.jsonl", (1766577600 + number, 1766577600 + number))
+            with mock.patch.object(watch, "all_open", return_value=["rental"]), \
+                    mock.patch.object(watch.shutil, "which", return_value="tmux"):
+                self.assertEqual(watch.choices(home, "close"), ["rental:open now"])
+                both = watch.choices(home, "resume")
+            self.assertEqual(both[0], "rental:open now")
+            self.assertRegex(both[1], "^homelab:closed, last used Dec 2[45]$")
+
+
 if __name__ == "__main__":
     unittest.main()

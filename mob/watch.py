@@ -5,8 +5,9 @@ import shutil
 import subprocess
 import sys
 import time
+from datetime import datetime
 
-from . import color
+from . import color, session
 
 SOCKET = "mob-ops"      # its own tmux server, so it never touches the user's other sessions
 PANES = ("scout", "critic", "driver", "totals")
@@ -27,6 +28,18 @@ def is_open(name):
 
 def all_open():
     return tmux("list-sessions", "-F", "#{session_name}", check=False).stdout.split()
+
+
+def choices(home, action):
+    """Lines of name:description for the Tab key. Only open sessions can be closed."""
+    opened, lines = all_open() if shutil.which("tmux") else [], []
+    for name in session.saved(home):
+        if name in opened:
+            lines.append(f"{name}:open now")
+        elif action == "resume" and session.NAME.fullmatch(name):
+            day = datetime.fromtimestamp((home / "sessions" / name / "chat.jsonl").stat().st_mtime)
+            lines.append(f"{name}:closed, last used {day:%b} {day.day}")
+    return lines
 
 
 def build(program, name, size=(140, 36)):
