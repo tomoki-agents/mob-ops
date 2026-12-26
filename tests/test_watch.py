@@ -1,7 +1,11 @@
-"""Watch window tests. The tmux test uses its own private tmux server."""
+"""Session and window tests. The tmux test uses its own private tmux server."""
+import contextlib
+import io
 import itertools
 import json
+import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -11,7 +15,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from mob import watch  # noqa: E402
+from mob import request, session, watch  # noqa: E402
 
 SCOUT = {"who": "scout", "what": "model call", "seconds": 1.5, "tokens_in": 100, "tokens_out": 20,
          "output": json.dumps({"headline": "Fine.", "lines": [{"check": "disk", "text": "Lots free."}], "missing": ""})}
@@ -35,44 +39,104 @@ class WatchTest(unittest.TestCase):
     def test_clean_removes_terminal_codes(self):
         self.assertEqual(watch.clean("a\x1b[2J\nb"), "a [2J\nb")
 
-    def test_steps_follow_new_threads_and_half_written_lines(self):
+    def test_steps_replay_the_last_few_then_follow_new_ones(self):
         with tempfile.TemporaryDirectory() as tmp:
-            folder = Path(tmp)
-            for number, text in ((1, '{"n": 0}\n'), (2, '{"n": 1}\n{"n"'), (3, '{"n": 3}\n')):
-                (folder / f"{number:04d}").mkdir()
-                (folder / f"{number:04d}" / "log.jsonl").write_text(text)
-            shutil.rmtree(folder / "0003")
+            home = Path(tmp)
+            current = session.Session(home, "rental")
+            current.create()
 
-            def later(_):
-                # While the watcher waits, finish the half-written line, then start a new thread.
-                with open(folder / "0002" / "log.jsonl", "a") as handle:
-                    handle.write(': 2}\n' if not (folder / "done").exists() else "")
-                if (folder / "done").exists():
-                    (folder / "0003").mkdir(exist_ok=True)
-                    (folder / "0003" / "log.jsonl").write_text('{"n": 3}\n')
-                (folder / "done").touch()
-            with mock.patch.object(time, "sleep", later):
-                found = list(itertools.islice(watch.steps(folder, 1), 3))
-        self.assertEqual(found, [("0002", {"n": 1}), ("0002", {"n": 2}), ("0003", {"n": 3})])
+            def write(number, text):
+                (home / "threads" / number).mkdir(parents=True, exist_ok=True)
+                with open(home / "threads" / number / "log.jsonl", "a") as handle:
+                    handle.write(text)
+            done = '{"what": "finished"}\n'
+            for number in ("0001", "0002", "0003", "0005"):    # 0004 belongs to another session
+                current.add("thread", number)
+                write(number, done)
+            current.add("thread", "0006")
+            write("0006", '{"what": "a"}\n{"wh')               # half-written, then it crashes
+            later = iter([lambda: write("0006", 'at": "b"}\n'),
+                          lambda: (write("0007", done), current.add("thread", "0007"))])
+            with mock.patch.object(time, "sleep", lambda _: next(later)()):
+                found = [(n, step["what"]) for n, step in
+                         itertools.islice(watch.steps(current, home / "threads"), 5)]
+        self.assertEqual(found, [("0003", "finished"), ("0005", "finished"), ("0006", "a"), ("0006", "b"),
+                                 ("0007", "finished")])
 
     @unittest.skipUnless(shutil.which("tmux"), "tmux is not installed")
     def test_window_has_a_pane_for_each_agent(self):
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(watch, "NAME", "mob-ops-test"):
+        # A private server per run. Cleanup names it directly, so it can never reach real sessions.
+        socket = f"mob-ops-test-{os.getpid()}"
+        self.addCleanup(subprocess.run, ["tmux", "-L", socket, "kill-server"], capture_output=True)
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(watch, "SOCKET", socket):
             program = Path(tmp) / "stand-in"
-            program.write_text("import sys, time\nprint(sys.argv[1:], flush=True)\ntime.sleep(30)\n")
-            self.addCleanup(watch.tmux, "kill-server", check=False)
-            watch.build(program, "it's $HOME; `date`", 7)
-            self.assertTrue(watch.is_open())
-            roles = watch.tmux("list-panes", "-t", "mob-ops-test", "-F", "#{@role}").stdout.splitlines()
-            self.assertEqual(roles, ["YOU + NAVIGATOR", "SCOUT", "CRITIC", "DRIVER", "TOKENS / TIME"])
-            for _ in range(50):
-                screen = watch.tmux("capture-pane", "-p", "-J", "-t", "mob-ops-test:0.0", check=False).stdout
-                if "date" in screen:
-                    break
-                time.sleep(0.1)
-            self.assertIn("it's $HOME; `date`", screen)  # The question reaches it untouched.
-            watch.close()
-            self.assertFalse(watch.is_open())
+            program.write_text("import time\ntime.sleep(30)\n")
+            watch.build(program, "rental")
+            watch.build(program, "rental-2")
+            roles = watch.tmux("list-panes", "-t", "=rental:", "-F", "#{@role}").stdout.splitlines()
+            self.assertEqual(roles, ["RENTAL: YOU + NAVIGATOR", "SCOUT", "CRITIC", "DRIVER", "TOKENS / TIME"])
+            watch.close("rental")
+            self.assertEqual(watch.all_open(), ["rental-2"])
+            self.assertFalse(watch.is_open("rental"))    # It must not match rental-2.
+
+
+class SessionTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name)
+        self.session = session.Session(self.home, "rental")
+
+    def chat(self, *typed, run=None):
+        """Type these lines into a chat. An exception in the list is raised instead."""
+        leave, out = mock.Mock(), io.StringIO()
+
+        def reply(home, question, show, started):
+            started("0001")
+            return f"answer to {question}", None
+        with mock.patch("builtins.input", side_effect=[*typed, "/close"]), \
+                mock.patch.object(request, "run", run or reply), contextlib.redirect_stdout(out):
+            session.chat(self.session, leave, lambda: None)
+        return out.getvalue(), leave
+
+    def test_chat_is_saved_and_shown_again(self):
+        self.chat("how is my disk?")
+        self.assertEqual([(e["who"], e["text"]) for e in self.session.history()], [
+            ("you", "how is my disk?"), ("thread", "0001"), ("mob", "answer to how is my disk?")])
+        screen, _ = self.chat()
+        self.assertIn("you > how is my disk?", screen)
+        self.assertIn("mob > answer to how is my disk?", screen)
+
+    def test_chat_survives_ctrl_c_and_problems(self):
+        for problem, said in ((KeyboardInterrupt(), "Stopped."), (session.thread.Busy("I'm busy."), "I'm busy.")):
+            screen, _ = self.chat("hi", run=mock.Mock(side_effect=problem))
+            self.assertIn(said, screen)
+        screen, _ = self.chat(KeyboardInterrupt(), "still here?")
+        self.assertIn("answer to still here?", screen)
+
+    def test_hang_up_ends_the_chat(self):
+        with self.assertRaises(request.HangUp):
+            self.chat(request.HangUp())
+
+    def test_commands_are_not_sent_to_the_model(self):
+        run = mock.Mock()
+        _, leave = self.chat("/leave", "/help", "/oops", "", EOFError(), run=run)
+        run.assert_not_called()
+        self.assertEqual(leave.call_count, 2)
+
+    def test_half_written_line_is_skipped(self):
+        self.chat("hi")
+        with open(self.session.file, "a") as handle:
+            handle.write('{"who": "you", "te')
+        self.chat("again")
+        self.assertEqual(len(self.session.history()), 6)
+        lines = [line for line in itertools.islice(watch.follow(self.session.file), 6)]
+        self.assertNotIn(None, lines)
+
+    def test_names(self):
+        for bad in ("", "how is my mac?", "../x", "Rental", "-x", "a.b", "a:b", "x" * 31):
+            with self.subTest(bad=bad), self.assertRaises(session.SessionError):
+                session.Session(self.home, bad)
 
 
 if __name__ == "__main__":

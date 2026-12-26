@@ -1,0 +1,110 @@
+"""A named chat that can be closed and picked up again. Everything is in sessions/<name>/chat.jsonl."""
+import json
+import re
+
+from . import model, request, thread
+
+NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,29}")
+SHOWN = 20      # how much of the old chat to print when coming back
+HELP = "/leave  step away, it keeps running\n/close  shut this session, the chat is saved\n/help   show this"
+
+
+class SessionError(Exception):
+    """The message is shown to the user."""
+
+
+class Session:
+    def __init__(self, home, name):
+        if not NAME.fullmatch(name):
+            raise SessionError("A session name is one word: small letters, numbers, and dashes, such as rental.\n"
+                               'For one quick question, use: mob-ops --ask "your question"')
+        self.name, self.home = name, home
+        self.file = home / "sessions" / name / "chat.jsonl"
+
+    def exists(self):
+        return self.file.exists()
+
+    def create(self):
+        self.file.parent.mkdir(parents=True, exist_ok=True)
+        self.file.touch()
+        text = self.file.read_bytes()
+        if text and not text.endswith(b"\n"):  # A crash cut the last line off. Start on a fresh one.
+            with open(self.file, "ab") as handle:
+                handle.write(b"\n")
+
+    def add(self, who, text):
+        with open(self.file, "a", encoding="utf-8") as handle:
+            handle.write(json.dumps({"who": who, "text": text}, ensure_ascii=False) + "\n")
+
+    def history(self):
+        """Return the chat so far. A half-written last line, from a crash, is skipped."""
+        found = []
+        for line in self.file.read_text(encoding="utf-8").split("\n"):
+            try:
+                found.append(json.loads(line))
+            except ValueError:
+                continue
+        return found
+
+    def threads(self):
+        return [entry["text"] for entry in self.history() if entry["who"] == "thread"]
+
+
+def saved(home):
+    """Return the names of saved sessions, most recently used first."""
+    files = sorted((home / "sessions").glob("*/chat.jsonl"), key=lambda file: file.stat().st_mtime, reverse=True)
+    return [file.parent.name for file in files]
+
+
+def say(who, text):
+    first, *rest = text.split("\n")
+    print("\n".join([f"{who} > {first}"] + [f"      {line}" if line else "" for line in rest]) + "\n", flush=True)
+
+
+def progress(who, text):
+    # The workers have their own panes, so the chat shows only the Navigator and problems.
+    if who in ("NAVIGATOR", "CODE", "BLOCKED"):
+        print(f"      ({text})", flush=True)
+
+
+def chat(session, leave, close):
+    """Talk with the user until they close the session."""
+    session.create()
+    talk = [entry for entry in session.history() if entry["who"] in ("you", "mob")]
+    print(f"Session: {session.name}   Type /help for commands.\n", flush=True)
+    for entry in talk[-SHOWN:]:
+        say(entry["who"], entry["text"])
+    while True:
+        try:
+            question = input("you > ").strip()
+        except KeyboardInterrupt:
+            print("\nTo step away, type /leave. To shut this session, type /close.")
+            continue
+        except EOFError:
+            print()
+            leave()
+            continue
+        if question == "/close":
+            return close()
+        if question == "/leave":
+            leave()
+        elif question.startswith("/"):
+            print(HELP + "\n")
+        elif len(question) > 2000:
+            print("That's a bit long for me. Try a shorter question.\n")
+        elif question:
+            answer(session, question)
+
+
+def answer(session, question):
+    session.add("you", question)
+    try:
+        message, _ = request.run(session.home, question, progress, lambda number: session.add("thread", number))
+    except KeyboardInterrupt:
+        message = "Stopped. Nothing was changed."
+        print()
+    except (thread.Busy, model.ModelError) as exc:
+        message = str(exc)
+    session.add("mob", message)
+    print()
+    say("mob", message)

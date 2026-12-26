@@ -1,4 +1,4 @@
-"""The tmux view. It only shows what is in the thread's log; agents never talk through it."""
+"""The tmux window for a session. Panes only show what is in the logs; agents never talk through them."""
 import json
 import os
 import shutil
@@ -6,8 +6,9 @@ import subprocess
 import sys
 import time
 
-NAME = "mob-ops"        # its own tmux server, so it never touches the user's other sessions
+SOCKET = "mob-ops"      # its own tmux server, so it never touches the user's other sessions
 PANES = ("scout", "critic", "driver", "totals")
+REPLAY = 3              # how many past requests the panes show when coming back
 
 
 class WatchError(Exception):
@@ -15,69 +16,68 @@ class WatchError(Exception):
 
 
 def tmux(*command, check=True):
-    return subprocess.run(["tmux", "-L", NAME, *command], capture_output=True, text=True, check=check)
+    return subprocess.run(["tmux", "-L", SOCKET, *command], capture_output=True, text=True, check=check)
 
 
-def is_open():
-    return tmux("has-session", "-t", NAME, check=False).returncode == 0
+def is_open(name):
+    return tmux("has-session", "-t", f"={name}", check=False).returncode == 0
 
 
-def build(program, question, last_thread, size=(140, 36)):
+def all_open():
+    return tmux("list-sessions", "-F", "#{session_name}", check=False).stdout.split()
+
+
+def build(program, name, size=(140, 36)):
     """Create the window in the background: chat on the left, one pane per worker on the right."""
-    def pane(role):
-        return [sys.executable, str(program), "--pane", role, "--after", str(last_thread)]
-    left = [sys.executable, str(program), "--left", "--", question]
-    main = tmux("new-session", "-d", "-P", "-F", "#{pane_id}", "-s", NAME, "-c", str(program.parent),
-                "-x", str(size[0]), "-y", str(size[1]), *left).stdout.strip()
+    def run(*options):
+        return [sys.executable, str(program), *options]
+    main = tmux("new-session", "-d", "-P", "-F", "#{pane_id}", "-s", name, "-c", str(program.parent),
+                "-x", str(size[0]), "-y", str(size[1]), *run("--chat", name)).stdout.strip()
     try:
-        tmux("set-option", "-t", NAME, "status", "off")
-        tmux("set-option", "-t", NAME, "mouse", "on")
-        tmux("set-option", "-w", "-t", NAME, "pane-border-status", "top")
-        tmux("set-option", "-w", "-t", NAME, "pane-border-format", " #{@role} ")
-        tmux("set-option", "-p", "-t", main, "@role", "YOU + NAVIGATOR")
+        tmux("set-option", "-t", main, "status", "off")
+        tmux("set-option", "-t", main, "mouse", "on")
+        tmux("set-option", "-w", "-t", main, "pane-border-status", "top")
+        tmux("set-option", "-w", "-t", main, "pane-border-format", " #{@role} ")
+        tmux("set-option", "-p", "-t", main, "@role", f"{name.upper()}: YOU + NAVIGATOR")
         target, side, share = main, "-h", 45
         for number, role in enumerate(PANES):
             target = tmux("split-window", "-d", side, "-l", f"{share}%", "-P", "-F", "#{pane_id}",
-                          "-t", target, *pane(role)).stdout.strip()
+                          "-t", target, *run("--pane", role, name)).stdout.strip()
             tmux("set-option", "-p", "-t", target, "@role", "TOKENS / TIME" if role == "totals" else role.upper())
             left_over = len(PANES) - number
             side, share = "-v", round(100 * (left_over - 1) / left_over)
         tmux("select-pane", "-t", main)
     except subprocess.CalledProcessError:
-        close()
+        close(name)
         raise
 
 
-def close():
-    tmux("kill-session", "-t", NAME, check=False)
+def close(name):
+    tmux("kill-session", "-t", f"={name}", check=False)
 
 
-def open_window(program, question, last_thread):
-    """Build the window if needed, then show it. Returns when the user leaves it."""
+def leave(name):
+    tmux("detach-client", "-s", f"={name}", check=False)
+
+
+def need_tmux():
     if not shutil.which("tmux"):
-        raise WatchError("--watch needs tmux. You can install it with: brew install tmux")
+        raise WatchError("Sessions need tmux. You can install it with: brew install tmux")
+
+
+def open_window(program, name):
+    """Build the window if needed, then show it. Returns when the user leaves it."""
+    need_tmux()
     if os.environ.get("TMUX"):
         raise WatchError("You're already inside tmux. Open a normal terminal window and try again.")
     if not sys.stdout.isatty():
-        raise WatchError("--watch needs a real terminal window.")
-    if is_open():
-        if question:
-            raise WatchError("A watch window is already open. Go back to it with: mob-ops --watch")
-    else:
+        raise WatchError("A session needs a real terminal window.")
+    if not is_open(name):
         try:
-            build(program, question, last_thread, shutil.get_terminal_size((140, 36)))
+            build(program, name, shutil.get_terminal_size((140, 36)))
         except subprocess.CalledProcessError as exc:
             raise WatchError("tmux couldn't open the window. Try making the terminal bigger.") from exc
-    subprocess.run(["tmux", "-L", NAME, "attach-session", "-t", NAME], check=False)
-
-
-def left(program, question):
-    """Run the question, then leave a prompt for more. Typing exit closes the whole window."""
-    if question:
-        subprocess.run([sys.executable, str(program), "--", question], check=False)
-    print('Ask again with:  ./mob-ops "your question"\nClose this window with:  exit\n', flush=True)
-    subprocess.run([os.environ.get("SHELL", "/bin/zsh"), "-i"], check=False)
-    close()
+    subprocess.run(["tmux", "-L", SOCKET, "attach-session", "-t", f"={name}"], check=False)
 
 
 def clean(text):
@@ -125,30 +125,46 @@ class Totals:
         return None
 
 
-def steps(folder, after, wait=0.2):
-    """Yield (thread id, step) for every thread newer than after, as they are written. Never ends."""
-    current = after + 1
-    while True:
-        log = folder / f"{current:04d}" / "log.jsonl"
-        while not log.exists():
-            time.sleep(wait)
-        with open(log, encoding="utf-8") as handle:
-            part = ""
-            while True:
-                part += handle.readline()
-                if part.endswith("\n"):
-                    yield log.parent.name, json.loads(part)
-                    part = ""
-                elif (folder / f"{current + 1:04d}").exists():
-                    break  # A newer request started, so this one is over.
-                else:
-                    time.sleep(wait)
-        current += 1
+def follow(file, wait=0.2):
+    """Yield each line of a growing file, and None whenever there is nothing new. Never ends."""
+    while not file.exists():
+        time.sleep(wait)
+    part = ""
+    with open(file, encoding="utf-8") as handle:
+        while True:
+            part += handle.readline()
+            if part.endswith("\n"):
+                line, part = part, ""
+                try:
+                    yield json.loads(line)
+                except ValueError:
+                    continue  # A crash cut this line off.
+            else:
+                yield None
+                time.sleep(wait)
 
 
-def pane(folder, role, after):
+def steps(session, folder):
+    """Yield (thread id, step) for the session's last few requests, then for new ones."""
+    skip = max(0, len(session.threads()) - REPLAY)
+    for entry in follow(session.file):
+        if entry is None or entry["who"] != "thread":
+            continue
+        if skip:
+            skip -= 1
+            continue
+        for step in follow(folder / entry["text"] / "log.jsonl"):
+            if step is not None:
+                yield entry["text"], step
+                if step["what"] == "finished":
+                    break
+            elif session.threads()[-1] != entry["text"]:
+                break  # It crashed before finishing, and a newer request has started.
+
+
+def pane(session, folder, role):
     shown, totals = None, None
-    for thread, step in steps(folder, after):
+    for thread, step in steps(session, folder):
         if thread != shown:
             shown, totals = thread, Totals()
             print(f"--- {thread} ---", flush=True)

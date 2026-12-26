@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ask your local mob a question."""
+"""Chat with your local mob."""
 import argparse
 import signal
 import sys
@@ -7,10 +7,9 @@ from pathlib import Path
 
 HOME = Path(__file__).resolve().parent
 sys.path.insert(0, str(HOME))
-from mob import loop, model, thread, watch  # noqa: E402
+from mob import model, request, session, thread, watch  # noqa: E402
 
-LATER = {"resume": "continue a request that stopped",
-         "roll": "squeeze a long session into a short note", "coach": "review past requests and suggest one change"}
+LATER = {"roll": "squeeze a long session into a short note", "coach": "review past requests and suggest one change"}
 
 
 def show(who, text):
@@ -18,20 +17,52 @@ def show(who, text):
     print(f"  {who:<10} {text}", file=sys.stderr, flush=True)
 
 
-def interrupted(*_):
-    raise KeyboardInterrupt
+def hang_up(*_):
+    raise request.HangUp
+
+
+def ask(question):
+    if not question.strip():
+        raise session.SessionError('Ask something, such as: mob-ops --ask "how is my Mac doing?"')
+    message, mob = request.run(HOME, question.strip(), show)
+    print(f"\n{message}\n", flush=True)
+    show("", f"thread {mob.thread.id}: {mob.calls} model calls, {mob.tokens} tokens")
+
+
+def resume(name):
+    names = session.saved(HOME)
+    if not names:
+        raise session.SessionError("There are no saved sessions yet. Start one with: mob-ops rental")
+    if name and name not in names:
+        raise session.SessionError(f"There is no session called {ascii(name)}. Saved: {', '.join(names)}")
+    watch.open_window(HOME / "mob-ops", name or names[0])
+
+
+def close(name):
+    watch.need_tmux()
+    names = watch.all_open()
+    if not names:
+        raise session.SessionError("No session is open.")
+    if not name and len(names) > 1:
+        raise session.SessionError(f"Which one? Open now: {', '.join(names)}")
+    if name and name not in names:
+        raise session.SessionError(f"{ascii(name)} isn't open. Open now: {', '.join(names)}")
+    watch.close(name or names[0])
+    print(f"Closed. Bring it back with: mob-ops --resume {name or names[0]}")
 
 
 def main(args):
     parser = argparse.ArgumentParser(
-        prog="mob-ops", description="Ask your local mob a question. Everything stays on this Mac.",
-        epilog='Example: mob-ops "how is my Mac doing?"')
-    parser.add_argument("question", nargs="*", help="what you want to know, in quotes")
-    parser.add_argument("--watch", action="store_true", help="see each agent work in its own tmux pane")
-    # Used by the watch window itself.
-    parser.add_argument("--left", action="store_true", help=argparse.SUPPRESS)
-    parser.add_argument("--pane", choices=watch.PANES, help=argparse.SUPPRESS)
-    parser.add_argument("--after", type=int, default=0, help=argparse.SUPPRESS)
+        prog="mob-ops", description="Chat with your local mob. Everything stays on this Mac.",
+        epilog="Example: mob-ops rental")
+    parser.add_argument("name", nargs="?", help="open a session with this name, or go back to it")
+    only = parser.add_mutually_exclusive_group()
+    only.add_argument("--resume", nargs="?", const="", metavar="NAME", help="bring back a session (default: the last one)")
+    only.add_argument("--close", nargs="?", const="", metavar="NAME", help="shut a session; the chat is saved")
+    only.add_argument("--ask", metavar="QUESTION", help="one quick answer, without a session")
+    # Used by the session window itself.
+    only.add_argument("--chat", action="store_true", help=argparse.SUPPRESS)
+    only.add_argument("--pane", choices=watch.PANES, help=argparse.SUPPRESS)
     coming = parser.add_argument_group("not built yet")
     for name, text in LATER.items():
         coming.add_argument(f"--{name}", action="store_true", help=text)
@@ -40,70 +71,35 @@ def main(args):
         if getattr(opts, name):
             print(f"--{name} isn't built yet.", file=sys.stderr)
             return 2
-    question = " ".join(opts.question).strip()
-    if opts.pane:
-        try:
-            watch.pane(HOME / "threads", opts.pane, opts.after)
-        except KeyboardInterrupt:
-            return 0
-    if opts.left:
-        watch.left(HOME / "mob-ops", question)
-        return 0
-    if opts.watch:
-        try:
-            watch.open_window(HOME / "mob-ops", question, thread.last_number(HOME / "threads"))
-        except watch.WatchError as exc:
-            print(exc, file=sys.stderr)
-            return 1
-        return 0
-    if not question:
-        parser.print_help()
-        return 2
-    if len(question) > 2000:
-        print("That's a bit long for me. Try a shorter question.", file=sys.stderr)
-        return 2
-    # Closing a window sends a hang-up. Treat it like Ctrl-C, so the model server is stopped too.
+    # Closing a window sends a hang-up. Stop cleanly, so the model server is stopped too.
     for name in (signal.SIGHUP, signal.SIGTERM):
-        signal.signal(name, interrupted)
+        signal.signal(name, hang_up)
     try:
-        with thread.one_at_a_time(HOME / "threads"):
-            current = thread.Thread(HOME / "threads")
-            mob = loop.Mob(current, HOME / "reports", start_then_ask(), show)
-            try:
-                with mob.model:
-                    message = mob.run(question)
-            except KeyboardInterrupt:
-                current.log("code", "finished", result="stopped by user", calls=mob.calls, tokens=mob.tokens)
-                print("\nStopped. Nothing was changed.", file=sys.stderr)
-                return 130
-            except model.ModelError as exc:
-                current.log("code", "finished", result="model error", calls=mob.calls, tokens=mob.tokens)
-                raise exc
-    except (thread.Busy, model.ModelError) as exc:
+        if opts.resume is not None:
+            resume(opts.resume)
+        elif opts.close is not None:
+            close(opts.close)
+        elif opts.ask is not None:
+            ask(opts.ask)
+        elif not opts.name:
+            parser.print_help()
+            return 2
+        else:
+            current = session.Session(HOME, opts.name)
+            if opts.pane:
+                watch.pane(current, HOME / "threads", opts.pane)
+            elif opts.chat:
+                session.chat(current, lambda: watch.leave(opts.name), lambda: watch.close(opts.name))
+            else:
+                watch.need_tmux()
+                watch.open_window(HOME / "mob-ops", opts.name)
+    except (KeyboardInterrupt, request.HangUp):
+        print("\nStopped. Nothing was changed.", file=sys.stderr)
+        return 130
+    except (session.SessionError, watch.WatchError, thread.Busy, model.ModelError) as exc:
         print(exc, file=sys.stderr)
         return 1
-    print(f"\n{message}\n", flush=True)
-    show("", f"thread {current.id}: {mob.calls} model calls, {mob.tokens} tokens")
     return 0
-
-
-class start_then_ask:
-    """Starts the model server on the first question, and stops it at the end."""
-
-    def __enter__(self):
-        self.server = None
-        return self
-
-    def __call__(self, prompt, form):
-        if self.server is None:
-            server = model.server()
-            server.__enter__()
-            self.server = server
-        return model.ask(prompt, form)
-
-    def __exit__(self, *error):
-        if self.server is not None:
-            self.server.__exit__(None, None, None)
 
 
 if __name__ == "__main__":

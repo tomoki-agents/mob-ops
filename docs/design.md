@@ -278,10 +278,10 @@ The model never adds up money, restarts a service, or installs an update.
 
 1. ~~Compare models on practice receipts.~~ Done.
 2. **Now: the Mac check-up.** Everything runs on this Mac and only looks, so we can get the basics right first.
-   - ~~`mob-ops "question"` with all four roles~~ Built.
-   - ~~`--watch`: see the agents work in tmux.~~ Built. It is a window only; agents still pass notes through files.
-   - Chat: keep typing, and it remembers what you just said.
-   - `--resume` and `--roll`.
+   - ~~One question, all four roles.~~ Built: `mob-ops --ask "question"`.
+   - ~~Named sessions in tmux.~~ Built: `mob-ops rental`, `--close`, `--resume`. The panes only show the logs; agents still pass notes through files.
+   - Remember what was said earlier in the chat.
+   - `--roll`.
    - `--coach`, once there are runs to learn from.
 3. Navigator + Scout + Critic read practice receipts into a thread, with recording on from the first run. Nothing is filed.
 4. Run experiments #1 and #2.
