@@ -1,6 +1,6 @@
 # Home Mob: Design
 
-**Status:** working design. No agents are built yet. We change it as we learn.
+**Status:** working design. The first small mob runs: a read-only Mac check-up. We change this page as we learn.
 
 **Goal:** a home agent you message from your phone. A Navigator plans and delegates to workers, all on one Mac (Mac Studio, M4 Max, 64GB). We learn which agent patterns work when memory and speed are limited.
 
@@ -276,13 +276,19 @@ The model never adds up money, restarts a service, or installs an update.
 
 ## Build order
 
-1. ~~Compare models on practice receipts.~~ Done. Navigator + Scout + Critic read practice receipts into a thread, with recording on from the first run. Nothing is filed.
-2. Run experiments #1 and #2.
-3. First Coach retrospective, on the practice runs.
-4. Driver files to the NAS, reusing the code already in this repo.
-5. Chat page over Tailscale.
-6. Morning homelab note: the first test that a new skill needs no changes to the mob.
-7. Reolink.
+1. ~~Compare models on practice receipts.~~ Done.
+2. **Now: the Mac check-up.** Everything runs on this Mac and only looks, so we can get the basics right first.
+   - ~~`mob-ops "question"` with all four roles~~ Built.
+   - `--watch`: see the agents work in tmux. It is a window only; agents still pass notes through files.
+   - `--resume` and `--roll`.
+   - `--coach`, once there are runs to learn from.
+3. Navigator + Scout + Critic read practice receipts into a thread, with recording on from the first run. Nothing is filed.
+4. Run experiments #1 and #2.
+5. First Coach retrospective, on the practice runs.
+6. Driver files to the NAS, reusing the code already in this repo.
+7. Chat page over Tailscale.
+8. Morning homelab note, growing out of the Mac check-up: the first test that a new skill needs no changes to the mob.
+9. Reolink.
 
 ## Decisions to review
 

@@ -6,10 +6,11 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 
 ## Where things stand
 
-- **Designed, not built:** the agents, recipes, threads, Coach, and chat page.
+- **Working:** `./mob-ops "how is my Mac doing?"`. Navigator, Scout, Critic, and Driver run a read-only Mac check-up on Gemma 4.
+- **Not built:** `--watch`, `--resume`, `--roll`, `--coach`, the chat page, and any NAS or camera access.
 - **Tested:** two local models on made-up receipts. See the [results](practice/README.md).
 - **Built and tested:** the receipt [filing tools](docs/filing-tools.md) in `runners/`, which the Driver will use later.
-- **Next:** step 1 of the [build order](docs/design.md#build-order).
+- **Next:** step 2 of the [build order](docs/design.md#build-order).
 
 **Hardware:** Mac Studio, M4 Max, 64GB. The phone will connect over Tailscale.
 
@@ -17,6 +18,7 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 
 | Folder | Holds |
 |---|---|
+| `mob-ops`, `mob/` | The command, the loop, and the Mac check-up |
 | `docs/` | Design and tool reference |
 | `practice/` | Made-up receipts, answers, and the model test |
 | `skills/` | One strict scope per role: Navigator, Scout, Critic, Driver, Coach |
@@ -31,5 +33,6 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 - Agree on the design before writing code. Build the smallest step that teaches us something.
 - Use code where code works. Call the model only for judgment.
 - Commits: Conventional Commits, small, with one short trade-off. Never push without asking.
+- After changing a prompt or role file, also run `python3 practice/critic_test.py` with the real model.
 - Test with made-up files in temporary folders, never the real NAS.
 - Run the tests: `python3 -m unittest discover -s tests`

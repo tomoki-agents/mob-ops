@@ -1,8 +1,8 @@
 # Filing Tools
 
-Reference for the receipt filing code in `runners/`. It works today when run by hand. No agent uses it yet; the Driver will once it is connected (step 4 of the [design](design.md#build-order)).
+Reference for the receipt filing code in `runners/`. It works today when run by hand. No agent uses it yet; the Driver will once it is connected (step 6 of the [design](design.md#build-order)).
 
-These tools keep their records in `runs/<run-id>/`. The new design uses `threads/<id>/`. We join the two in step 4.
+These tools keep their records in `runs/<run-id>/`. The new design uses `threads/<id>/`. We join the two in step 6.
 
 ## Driver commands
 
