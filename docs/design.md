@@ -210,7 +210,7 @@ A new skill should not need changes to the mob. The homelab note and Reolink are
 
 ## Guardrails
 
-The full rules are in [guardrails](../policies/guardrails.md), with one strict scope per role in [skills/](../skills/).
+The full rules are in [guardrails](../policies/guardrails.md), with one strict scope per role in [roles/](../roles/).
 
 - **If it is not listed, it is not allowed.** Going out of scope stops the request.
 - **One voice, plain words.** Only the Navigator talks to you, and it [keeps it short](../policies/talking-to-you.md).

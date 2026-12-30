@@ -29,7 +29,7 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 | `completions/` | What the Tab key offers in zsh |
 | `docs/` | Design and tool reference |
 | `practice/` | Made-up receipts, answers, and the model test |
-| `skills/` | One strict scope per role: Navigator, Scout, Critic, Driver, Coach |
+| `roles/` | One strict scope per role: Navigator, Scout, Critic, Driver, Coach |
 | `policies/` | Guardrails, and how agents talk to the user |
 | `tests/` | Tests with a stand-in for the model |
 
