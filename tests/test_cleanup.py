@@ -1,6 +1,7 @@
 """Clean-up tests, on made-up sessions in a temporary folder."""
 import contextlib
 import io
+import json
 import os
 import subprocess
 import sys
@@ -12,7 +13,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from mob.engine import thread  # noqa: E402
+from mob.engine import stats, thread  # noqa: E402
 from mob.session import session  # noqa: E402
 from mob.terminal import cleanup  # noqa: E402
 
@@ -71,7 +72,7 @@ class CleanUpTest(unittest.TestCase):
                                        "threads/0003", "threads/0005"])
         self.assertIn("rental: 2 requests", self.screen.getvalue())
         self.assertNotIn("homelab", self.screen.getvalue())
-        self.assertEqual(message, "Done. Deleted 1 session and the records of 3 requests.")
+        self.assertEqual(message, "Done. Deleted 1 session and the records of 3 requests. Their numbers are in stats.jsonl.")
 
     def test_anything_but_yes_deletes_nothing(self):
         def no_keyboard(question):
@@ -81,6 +82,7 @@ class CleanUpTest(unittest.TestCase):
         for reply in ("", "no", "yes please delete", "go", no_keyboard):
             self.assertEqual(self.clean(reply), "OK, nothing was deleted.")
             self.assertEqual(self.left(), before)
+            self.assertFalse((self.home / "stats.jsonl").exists())
 
     def test_open_session_keeps_its_old_records(self):
         self.chat("rental", 9, "0001")
@@ -102,6 +104,57 @@ class CleanUpTest(unittest.TestCase):
             return "yes"
         self.clean(open_it_then_say_yes)
         self.assertEqual(self.left(), ["reports/0001.md", "sessions/rental", "threads/0001"])
+
+    def log(self, number, *steps, time="2026-12-20T10:00:00Z"):
+        lines = [json.dumps({"time": time, **step}) for step in steps]
+        self.record(number, 4)
+        (self.home / "threads" / number / "log.jsonl").write_text("\n".join(lines) + '\n{"cut of')
+        self.age(self.home / "threads" / number, 4)
+
+    def stats(self):
+        return [json.loads(line) for line in (self.home / "stats.jsonl").read_text().splitlines()]
+
+    def test_numbers_are_kept_and_words_are_not(self):
+        call = {"what": "model call", "prompt": "SECRET", "output": "SECRET", "tokens_in": 500, "tokens_out": 50,
+                "seconds": 1.5, "handed_over": 40, "instructions": "0123456789ab"}
+        self.chat("secret-name", 4)
+        self.log("0001", {"who": "user", "what": "asked", "text": "SECRET"}, {**call, "who": "navigator"},
+                 {"who": "scout", "what": "tool", "tool": "mac-checkup.look",
+                  "facts": {"disk": {"reading": "SECRET", "status": "ok"}}},
+                 {**call, "who": "scout"}, {"who": "code", "what": "draft refused", "attempt": 1, "problems": ["SECRET"]},
+                 {"who": "code", "what": "finished", "result": "checked", "calls": 2, "tokens": 1100, "seconds": 4.2,
+                  "message": "SECRET"})
+        self.clean()
+        used = {"tokens_in": 500, "tokens_out": 50, "seconds": 1.5, "handed_over": 40, "instructions": "0123456789ab"}
+        self.assertEqual(self.stats(), [{
+            "id": "0001", "started": "2026-12-20T10:00:00Z", "result": "checked", "seconds": 4.2, "tokens": 1100,
+            "refused": 1, "skill": "mac-checkup", "checks": ["disk"],
+            "calls": [{"who": "navigator", **used}, {"who": "scout", **used}]}])
+        self.assertNotIn("secret", (self.home / "stats.jsonl").read_text().lower())
+        self.assertEqual(self.left(), [])
+
+    def test_words_in_a_number_field_are_dropped(self):
+        words = "My address is 1 Main St"
+        self.log("0001", {"who": words, "what": "model call", "tokens_in": words, "seconds": [words], "instructions": words},
+                 {"what": "tool", "tool": words, "facts": {words: {}}}, {"what": "finished", "result": words}, time=words)
+        self.clean()
+        self.assertNotIn("Main", (self.home / "stats.jsonl").read_text())
+
+    def test_a_reused_number_is_a_new_request_but_a_repeat_is_not(self):
+        asked = {"who": "user", "what": "asked"}
+        for time in ("2026-12-01T10:00:00Z", "2026-12-20T10:00:00Z", "2026-12-20T10:00:00Z"):
+            self.log("0001", asked, time=time)
+            self.clean()
+        self.assertEqual([entry["started"][:10] for entry in self.stats()], ["2026-12-01", "2026-12-20"])
+        self.assertEqual(self.stats()[0]["result"], "unfinished")
+
+    def test_nothing_is_deleted_if_the_numbers_cannot_be_saved(self):
+        self.chat("rental", 4, "0001")
+        before = self.left()
+        with mock.patch.object(stats, "keep", side_effect=OSError(28, "No space left on device")), \
+                self.assertRaisesRegex(session.SessionError, "No space left on device. So I deleted nothing"):
+            self.clean()
+        self.assertEqual(self.left(), before)
 
     def test_waits_for_a_running_request(self):
         self.chat("rental", 4, "0001")
