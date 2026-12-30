@@ -5,12 +5,10 @@ import re
 import time
 from pathlib import Path
 
-from skills.mac_checkup import checkup
+from . import approved
 
 ROOT = Path(__file__).resolve().parent.parent
 BUDGET = 6          # model calls per request
-LABELS = {"disk": "Disk", "memory": "Memory", "uptime": "Time on"}
-WORDS = {"disk": {"disk", "storage"}, "memory": {"memory", "ram"}}
 SHORT = {"type": "string", "maxLength": 200}
 
 
@@ -18,28 +16,42 @@ def form(**fields):
     return {"type": "object", "properties": fields, "required": list(fields), "additionalProperties": False}
 
 
-NAVIGATOR_FORM = form(
-    meaning=SHORT,
-    recipe={"type": "string", "enum": ["mac-checkup", "none"]},
-    checks={"type": "array", "items": {"type": "string", "enum": list(checkup.CHECKS)}},
-    cannot=SHORT)
-SCOUT_FORM = form(
-    headline=SHORT,
-    lines={"type": "array", "items": form(
-        check={"type": "string", "enum": list(checkup.CHECKS)}, text=SHORT)},
-    missing=SHORT)
+def navigator_form(skills):
+    return form(
+        meaning=SHORT,
+        recipe={"type": "string", "enum": [*skills, "none"]},
+        checks={"type": "array", "items": {
+            "type": "string", "enum": [check for skill in skills.values() for check in skill.CHECKS]}},
+        cannot=SHORT)
+
+
+def scout_form(skill):
+    return form(
+        headline=SHORT,
+        lines={"type": "array", "items": form(
+            check={"type": "string", "enum": list(skill.CHECKS)}, text=SHORT)},
+        missing=SHORT)
+
+
 CRITIC_FORM = form(
     verdicts={"type": "array", "items": form(
         line={"type": "integer"}, supported={"type": "boolean"}, reason=SHORT)})
 
 BEFORE = "The conversation so far:"
 
-NAVIGATOR_TASK = """Your task: choose a recipe for the user's request.
+
+def topics(skills):
+    return "; ".join(skill.TOPICS for skill in skills.values())
+
+
+def navigator_task(skills):
+    recipes = "\n".join(f"- {name}: {skill.MENU}" for name, skill in skills.items())
+    hints = " ".join(skill.HINT for skill in skills.values())
+    return f"""Your task: choose a recipe for the user's request.
 
 Recipes:
-- mac-checkup: looks at this Mac and reports. It can look at disk (storage space), memory, and uptime
-  (how long it has been on). It cannot change, delete, restart, or install anything.
-- none: use this when no part of the request is about disk, memory, or uptime.
+{recipes}
+- none: use this when no part of the request is about {topics(skills)}.
 
 The conversation so far, if there is one, only helps you understand short follow-ups such as "and the
 memory?". Act on the user's request now, not on earlier ones.
@@ -47,13 +59,15 @@ memory?". Act on the user's request now, not on earlier ones.
 Form:
 - meaning: the request as one full question that makes sense without the conversation. Add nothing else.
 - recipe: the recipe name.
-- checks: only the checks the request needs. A general question about the Mac needs all three.
+- checks: only the checks the request needs. {hints}
   Words like "that", "it", or "again" mean only what the most recent request looked at.
 - cannot: if part of the request needs more than those readings, one short, friendly sentence telling
   the user which part you can't do yet. This includes changing things and explaining causes, such as why
   something is slow. If the readings answer the whole request, an empty string."""
 
-SCOUT_TASK = """Your task: explain these readings to the user in plain words.
+
+def scout_task(skill):
+    return f"""Your task: explain these readings to the user in plain words.
 
 Rules:
 - Use only the readings below. Copy numbers exactly as written. Add no other numbers.
@@ -62,12 +76,13 @@ Rules:
 
 Form:
 - headline: one short sentence that answers the user's question.
-- lines: for each reading, one full sentence that names what it is about, such as disk space, memory,
-  or how long the Mac has been on.
+- lines: for each reading, one full sentence that names what it is about, such as {skill.SUBJECTS}.
 - missing: anything you needed but were not given. Otherwise an empty string."""
 
-CRITIC_TASK = """Your task: compare a draft with the readings. You did not write the draft. Look for mistakes.
-The readings come from the user's Mac. Judge each line on its own, even if another line is wrong.
+
+def critic_task(skill):
+    return f"""Your task: compare a draft with the readings. You did not write the draft. Look for mistakes.
+The readings come from {skill.SOURCE}. Judge each line on its own, even if another line is wrong.
 
 For every numbered line, decide:
 - supported: true only if the readings back up everything the line says.
@@ -106,8 +121,9 @@ def fit(value, shape, where="answer"):
 
 
 class Mob:
-    def __init__(self, thread, reports, ask, show=lambda who, text: None):
+    def __init__(self, thread, reports, ask, show=lambda who, text: None, skills=None):
         self.thread, self.reports, self.model, self.show = thread, reports, ask, show
+        self.skills = skills or approved.skills()
         self.calls, self.tokens, self.seen = 0, 0, set()
         self.memory = None      # one line about this request, for the chat note
 
@@ -141,10 +157,9 @@ class Mob:
         """Return the message for the user. The note says what the chat was about so far."""
         started = time.time()
         self.thread.log("user", "asked", text=request)
-        # Read the Mac before the model loads, or we would measure our own memory use.
-        everything = checkup.look()
+        early = {name: skill.look() for name, skill in self.skills.items() if skill.LOOK_FIRST}
         try:
-            message, result = self.steps(request, everything, note)
+            message, result = self.steps(request, early, note)
         except OutOfScope as exc:
             self.thread.log("code", "blocked", reason=str(exc))
             self.show("BLOCKED", str(exc))
@@ -155,29 +170,32 @@ class Mob:
                         seconds=round(time.time() - started, 2), message=message)
         return message
 
-    def steps(self, request, everything, note):
+    def steps(self, request, early, note):
         given = f"The user's request:\n{request}"
         if note:
             given = f"{BEFORE}\n{note}\n\n{given}"
-        plan, seconds = self.ask("navigator", NAVIGATOR_TASK, given, NAVIGATOR_FORM)
+        plan, seconds = self.ask("navigator", navigator_task(self.skills), given, navigator_form(self.skills))
         if note:
             # Workers never see the chat, so they need the request spelled out.
             request = plan["meaning"] or request
-        checks = [name for name in checkup.CHECKS if name in plan["checks"]]
-        if plan["recipe"] == "none" or not checks:
+        recipe = plan["recipe"]
+        skill = self.skills.get(recipe)
+        checks = [name for name in skill.CHECKS if name in plan["checks"]] if skill else []
+        if not checks:
             self.show("NAVIGATOR", f"no recipe fits  ({seconds}s)")
             self.memory = f"Asked: {request} Answer: {plan['cannot'] or 'not something I can do yet.'}"
             self.thread.note(request, ["No recipe fits this request."], "Nothing. Waiting for the user.")
-            return plan["cannot"] or "I can't help with that yet. I can check this Mac's disk, memory, and uptime.", \
-                "no recipe"
-        self.show("NAVIGATOR", f"Mac check-up: {', '.join(checks)}  ({seconds}s)")
+            offers = " I can also ".join(f"{item.OFFER}." for item in self.skills.values())
+            return plan["cannot"] or f"I can't help with that yet. I can {offers}", "no recipe"
+        self.show("NAVIGATOR", f"{skill.TITLE}: {', '.join(checks)}  ({seconds}s)")
 
+        everything = early[recipe] if recipe in early else skill.look()
         facts = {name: everything[name] for name in checks}
         self.thread.save_facts(facts)
-        self.thread.log("scout", "tool", tool="checkup.look", facts=facts)
-        self.thread.note(request, [f"Recipe: Mac check-up ({', '.join(checks)})."], "Scout explains the readings.")
+        self.thread.log("scout", "tool", tool=f"{recipe}.look", facts=facts)
+        self.thread.note(request, [f"Recipe: {skill.TITLE} ({', '.join(checks)})."], "Scout explains the readings.")
 
-        lines, decision = self.explain(request, facts)
+        lines, decision = self.explain(skill, request, facts)
         text = "\n".join(lines)
         self.memory = f"Asked: {request} Looked at: {', '.join(checks)}. Answer: {lines[0]}"
         if plan["cannot"]:
@@ -185,23 +203,24 @@ class Mob:
         if plan["cannot"]:
             text += f"\n\n{plan['cannot']}"
         report = self.save_report(request, text, facts)
-        self.thread.note(request, [f"Recipe: Mac check-up ({', '.join(checks)}).", decision,
+        self.thread.note(request, [f"Recipe: {skill.TITLE} ({', '.join(checks)}).", decision,
                                    f"Report: {report}"], "Done.")
         return text, "checked" if decision.startswith("The Critic") else "numbers only"
 
-    def explain(self, request, facts):
+    def explain(self, skill, request, facts):
         readings = "\n".join(f"- {name}: {fact['reading']} [status: {fact['status']}]" for name, fact in facts.items())
         given = f"The user's request:\n{request}\n\nReadings:\n{readings}"
         for attempt in (1, 2):
-            draft, seconds = self.ask("scout", SCOUT_TASK, given, SCOUT_FORM)
+            draft, seconds = self.ask("scout", scout_task(skill), given, scout_form(skill))
             self.show("SCOUT", f"wrote a draft  ({seconds}s)")
-            problems = check_draft(draft, facts)
+            problems = check_draft(draft, facts, skill.WORDS)
             if problems:
                 self.show("CODE", "found a mistake: " + "; ".join(problems))
             else:
-                problems = self.review(draft, readings)
+                problems = self.review(skill, draft, readings)
             if not problems:
-                return [draft["headline"], ""] + [f"- {LABELS[line['check']]}: {line['text']}" for line in draft["lines"]], \
+                return [draft["headline"], ""] + \
+                    [f"- {skill.LABELS[line['check']]}: {line['text']}" for line in draft["lines"]], \
                     "The Critic and the number check agree with the summary."
             self.thread.log("code", "draft refused", attempt=attempt, problems=problems)
             # A retry must bring something new: the reasons.
@@ -209,13 +228,13 @@ class Mob:
                 "\n".join(f"- {problem}" for problem in problems)
         self.show("CODE", "giving you the plain numbers instead")
         return ["I couldn't write a summary I trust, so here are the numbers.", ""] + \
-            [f"- {LABELS[name]}: {fact['reading']}" for name, fact in facts.items()], \
+            [f"- {skill.LABELS[name]}: {fact['reading']}" for name, fact in facts.items()], \
             "Two drafts were refused, so the user got plain numbers."
 
-    def review(self, draft, readings):
+    def review(self, skill, draft, readings):
         texts = [draft["headline"]] + [line["text"] for line in draft["lines"]]
         numbered = "\n".join(f"{number}. {text}" for number, text in enumerate(texts, 1))
-        answer, seconds = self.ask("critic", CRITIC_TASK, f"Readings:\n{readings}\n\nDraft:\n{numbered}", CRITIC_FORM)
+        answer, seconds = self.ask("critic", critic_task(skill), f"Readings:\n{readings}\n\nDraft:\n{numbered}", CRITIC_FORM)
         verdicts = answer["verdicts"]
         if sorted(verdict["line"] for verdict in verdicts) != list(range(1, len(texts) + 1)):
             self.show("CRITIC", f"skipped a line  ({seconds}s)")
@@ -241,7 +260,7 @@ def numbers(text):
     return set(re.findall(r"\d+(?:\.\d+)?", text.replace(",", "")))
 
 
-def check_draft(draft, facts):
+def check_draft(draft, facts, words):
     """Checks that need no judgment: every reading is covered, no number is invented,
     and no line is about the wrong thing."""
     problems = []
@@ -252,7 +271,7 @@ def check_draft(draft, facts):
         if extra:
             problems.append(f"{line['check']} uses a number that is not in its reading: {', '.join(sorted(extra))}")
         used = set(re.findall(r"[a-z]+", line["text"].lower()))
-        for other, names in WORDS.items():
+        for other, names in words.items():
             if other != line["check"] and used & names:
                 problems.append(f"the {line['check']} line talks about {other}")
     extra = numbers(draft["headline"]) - numbers(" ".join(fact["reading"] for fact in facts.values()))

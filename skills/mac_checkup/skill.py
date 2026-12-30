@@ -4,7 +4,22 @@ import shutil
 import subprocess
 import time
 
+TITLE = "Mac check-up"
 CHECKS = ("disk", "memory", "uptime")
+LABELS = {"disk": "Disk", "memory": "Memory", "uptime": "Time on"}
+WORDS = {"disk": {"disk", "storage"}, "memory": {"memory", "ram"}}  # Words that belong to one check only.
+LOOK_FIRST = True   # Look before the model loads, or we would measure our own memory use.
+
+# Wording for the Navigator.
+MENU = """looks at this Mac and reports. It can look at disk (storage space), memory, and uptime
+  (how long it has been on). It cannot change, delete, restart, or install anything."""
+HINT = "A general question about the Mac needs all three."
+TOPICS = "disk, memory, or uptime"
+OFFER = "check this Mac's disk, memory, and uptime"
+# Wording for the Scout and the Critic.
+SUBJECTS = """disk space, memory,
+  or how long the Mac has been on"""
+SOURCE = "the user's Mac"
 
 
 def run(*command):

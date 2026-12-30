@@ -9,7 +9,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from mob import loop, thread  # noqa: E402
-from skills.mac_checkup import checkup  # noqa: E402
+from skills.mac_checkup import skill as checkup  # noqa: E402
 
 FACTS = {"disk": {"reading": "874 GB free of 995 GB (88% free)", "status": "ok"},
          "memory": {"reading": "94% free of 64 GB", "status": "ok"},
@@ -128,10 +128,10 @@ class MobTest(unittest.TestCase):
     def test_budget_and_repeats(self):
         self.run_mob({"meaning": "", "recipe": "none", "checks": [], "cannot": ""})
         with self.assertRaisesRegex(loop.Stop, "same thing twice"):
-            self.mob.ask("navigator", loop.NAVIGATOR_TASK, "The user's request:\nhow is my disk?", loop.NAVIGATOR_FORM)
+            self.mob.ask("navigator", loop.navigator_task(self.mob.skills), "The user's request:\nhow is my disk?", loop.navigator_form(self.mob.skills))
         self.mob.calls = loop.BUDGET
         with self.assertRaisesRegex(loop.Stop, "more steps"):
-            self.mob.ask("navigator", loop.NAVIGATOR_TASK, "new", loop.NAVIGATOR_FORM)
+            self.mob.ask("navigator", loop.navigator_task(self.mob.skills), "new", loop.navigator_form(self.mob.skills))
 
     def test_driver_never_overwrites(self):
         (self.home / "reports").mkdir()
