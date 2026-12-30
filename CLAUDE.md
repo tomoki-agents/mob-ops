@@ -2,6 +2,8 @@
 
 A home agent you message from your phone. A Navigator runs a small team of agents on a local model. It is also a learning lab: which agent patterns work when memory and speed are limited?
 
+**Picking up where we left off?** Start with [HANDOFF.md](HANDOFF.md).
+
 **Read first:** [docs/design.md](docs/design.md) is the plan. [policies/guardrails.md](policies/guardrails.md) always wins.
 
 ## Where things stand
@@ -14,7 +16,7 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 - **Clean-up:** `--clean-up` lists chats, logs, and reports not used in 3 days, and deletes them only after a yes. Open sessions stay.
 - **Not built:** `--roll` (start a handoff early), `--coach`, the chat page, and any NAS or camera access.
 - **Tested:** two local models on made-up receipts. See the [results](practice/README.md).
-- **Built and tested:** the receipt [filing tools](docs/filing-tools.md) in `runners/`, which the Driver will use later.
+- **Removed:** the receipt filing code from before the rework. It is in git history, up to commit `19a0f65`.
 - **Next:** step 2 of the [build order](docs/design.md#build-order).
 
 **Hardware:** Mac Studio, M4 Max, 64GB. The phone will connect over Tailscale.
@@ -28,10 +30,8 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 | `docs/` | Design and tool reference |
 | `practice/` | Made-up receipts, answers, and the model test |
 | `skills/` | One strict scope per role: Navigator, Scout, Critic, Driver, Coach |
-| `policies/` | Guardrails, how agents talk to the user, and the filing record format |
-| `runners/`, `tests/`, `fixtures/`, `beads/` | Filing tools with their tests and made-up examples |
-
-`policies/roll-contract.md` is from the older plan. `note.md` in the design replaces it.
+| `policies/` | Guardrails, and how agents talk to the user |
+| `tests/` | Tests with a stand-in for the model |
 
 ## Working on this repo
 
