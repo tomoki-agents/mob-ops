@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from mob import approved, loop, model  # noqa: E402
+from mob.engine import approved, loop, model  # noqa: E402
 
 FACTS = {"disk": {"reading": "60 GB free of 995 GB (6% free)", "status": "problem"},
          "memory": {"reading": "92% free of 64 GB", "status": "ok"},

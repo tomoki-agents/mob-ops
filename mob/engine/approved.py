@@ -4,7 +4,7 @@ import importlib
 import re
 from pathlib import Path
 
-LIST = Path(__file__).resolve().parent.parent / "policies" / "approved-skills.txt"
+LIST = Path(__file__).resolve().parent.parent.parent / "policies" / "approved-skills.txt"
 NEEDS = ("TITLE", "CHECKS", "LABELS", "WORDS", "MENU", "HINT", "TOPICS", "OFFER", "SUBJECTS", "SOURCE",
          "LOOK_FIRST", "look")
 

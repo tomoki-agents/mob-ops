@@ -8,7 +8,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from mob import approved, loop, model, session  # noqa: E402
+from mob.engine import approved, loop, model  # noqa: E402
+from mob.session import session  # noqa: E402
 
 MAC = "Asked: How is my Mac doing? Looked at: disk, memory, uptime. Answer: Your Mac is performing well."
 STORAGE = "Asked: What about storage? Looked at: disk. Answer: Your Mac storage is doing well."

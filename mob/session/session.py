@@ -5,7 +5,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from . import color, model, request, thread
+from .. import color
+from ..engine import model, request, thread
 
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,29}")
 REMEMBERED = 3  # how many past requests the Navigator is told about
@@ -19,7 +20,7 @@ HELP = "/leave  step away, it keeps running\n/close  shut this session, the chat
 def command():
     """What the user should type: plain mob-ops once it is installed on the PATH."""
     found = shutil.which("mob-ops")
-    here = Path(__file__).resolve().parent.parent / "mob-ops"
+    here = Path(__file__).resolve().parent.parent.parent / "mob-ops"
     return "mob-ops" if found and Path(found).resolve() == here else "./mob-ops"
 
 

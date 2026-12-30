@@ -9,7 +9,8 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from mob import handoff, model, session  # noqa: E402
+from mob.engine import model  # noqa: E402
+from mob.session import handoff, session  # noqa: E402
 
 FINE = "Asked: {} Looked at: {}. Answer: {}"
 SLOW = " Could not do: I can't explain why something is slow."

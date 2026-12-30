@@ -7,7 +7,7 @@ from pathlib import Path
 
 from . import approved
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent.parent
 BUDGET = 6          # model calls per request
 SHORT = {"type": "string", "maxLength": 200}
 

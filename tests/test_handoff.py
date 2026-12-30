@@ -11,7 +11,8 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from mob import handoff, model, request, session, thread  # noqa: E402
+from mob.engine import model, request, thread  # noqa: E402
+from mob.session import handoff, session  # noqa: E402
 
 DRAFT = {"doing": "Checking if 300 GB of photos will fit.", "wants": ["Import 300 GB of photos"],
          "known": ["882 GB is free."], "open": ["Why it is slow."], "next": "Check the disk again."}

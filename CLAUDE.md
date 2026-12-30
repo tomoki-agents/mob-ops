@@ -25,7 +25,10 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 
 | Folder | Holds |
 |---|---|
-| `mob-ops`, `mob/` | The command, and the team that runs each request |
+| `mob-ops` | The command |
+| `mob/engine/` | Runs one request: the loop, the model, and its record |
+| `mob/session/` | Your chat over time, and the handoff to a fresh one |
+| `mob/terminal/` | What you see and type: tmux panes and clean-up |
 | `completions/` | What the Tab key offers in zsh |
 | `docs/` | Design and tool reference |
 | `practice/` | Made-up receipts, answers, and the model test |
@@ -38,6 +41,7 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 
 - Explain things to the user as in [talking-to-you.md](policies/talking-to-you.md): short, high level, plain words.
 - Agree on the design before writing code. Build the smallest step that teaches us something.
+- In `mob/`, `terminal` may use `session`, and `session` may use `engine`, never the other way round.
 - Use code where code works. Call the model only for judgment.
 - One Gherkin scenario per branch, at most 5 lines, agreed with the user first. If it needs two, split the work.
 - Commits: Conventional Commits, small, with one short trade-off. Never push without asking.

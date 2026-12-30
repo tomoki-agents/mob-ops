@@ -38,7 +38,7 @@ The flow diagram is at the top of [the design](docs/design.md#what-runs-today).
 
 One small branch each. The scenarios are **proposals: agree on each with the user first.**
 
-**1. `--roll`: start fresh whenever the user wants.** Most of it exists: `mob/handoff.py` writes the handoff, and `reply_to_offer` in `mob/session.py` and `move` in `mob/watch.py` do the switch.
+**1. `--roll`: start fresh whenever the user wants.** Most of it exists: `mob/session/handoff.py` writes the handoff, and `reply_to_offer` in `mob/session/session.py` and `move` in `mob/terminal/watch.py` do the switch.
 
 ```gherkin
 Scenario: Starting fresh early
