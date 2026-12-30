@@ -26,7 +26,7 @@ For a new Claude Code session. Written 2026-12-26. Git and the code win if they 
 | `mob-ops rental` | Works. Opens or returns to a tmux chat, with a pane per worker |
 | `--resume`, `--close` | Work. Tab lists the sessions (zsh) |
 | `--ask "question"` | Works. One quick answer |
-| `--clean-up` | Works. Deletes what was not used in 3 days, after a yes |
+| `--clean-up` | Works. Deletes what was not used in 3 days, after a yes, and keeps the numbers |
 | `/roll` in a chat | Works. Starts a fresh session any time |
 | `--roll` | **Not built** |
 | `--coach` | **Not built** |
@@ -51,17 +51,7 @@ Scenario: Starting fresh early
 
 To settle: what happens if the session is busy, closed, or empty? Add Tab for it too.
 
-**2. Save the numbers.** The Coach learns from past requests, but clean-up deletes them. Keep tokens, time, retries, and results, without any chat text.
-
-```gherkin
-Scenario: Keeping the numbers
-  Given I have old requests
-  When I clean them up
-  Then their tokens, time, and results are kept
-  And none of my words are
-```
-
-**3. `--coach`: review past requests and suggest one change.** Code picks the worst few, and the model reads only those. It only suggests. See [the Coach](docs/design.md#getting-better-the-coach) and [its scope](roles/coach.md). This probably needs more than one slice.
+**2. `--coach`: review past requests and suggest one change.** `mob/engine/stats.py` reads the numbers from each request, and clean-up keeps them in `stats.jsonl`. Code picks the worst few, and the model reads only those. It only suggests. See [the Coach](docs/design.md#getting-better-the-coach) and [its scope](roles/coach.md). This probably needs more than one slice.
 
 **Later, in order:** practice receipts through the whole mob, NAS filing, the phone chat page over Tailscale, a morning homelab note, Reolink. See the [build order](docs/design.md#build-order).
 

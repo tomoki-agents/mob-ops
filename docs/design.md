@@ -287,7 +287,7 @@ The headline number is **tokens per correct result**. Fewer tokens mean nothing 
 - It runs weekly and has its own token budget.
 - We judge the Coach too: how many of its suggestions made the practice scores better?
 
-**Privacy:** prompts and outputs can hold personal data, so records stay on the Mac. `mob-ops --clean-up` deletes chats and records not used in 3 days, after you say yes. Before the Coach is built, clean-up must learn to save the numbers first, because a weekly review would find the older records gone. Only general lessons go to GitHub.
+**Privacy:** prompts and outputs can hold personal data, so records stay on the Mac. `mob-ops --clean-up` deletes chats and records not used in 3 days, after you say yes. It first saves their numbers in `stats.jsonl`, such as tokens, time, and results, but none of the words, so a weekly review can still use them. Only general lessons go to GitHub.
 
 **GitHub is the gate.** A new prompt, recipe, or model must do at least as well on the practice examples before it reaches `main`.
 

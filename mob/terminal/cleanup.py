@@ -1,10 +1,10 @@
-"""Deletes old chats and their records. Only the user can start this; no agent has it as a tool."""
+"""Deletes old chats and their records, but keeps the numbers. Only the user can start this; no agent has it as a tool."""
 import shutil
 import subprocess
 import time
 from datetime import datetime
 
-from ..engine import thread
+from ..engine import stats, thread
 from ..session import session
 from . import watch
 
@@ -68,7 +68,8 @@ def describe(old, records):
         lines.append(f"- {name}: {count(requests, 'request')}, last used {day:%b} {day.day}")
     if records:
         lines.append(f"- Logs, notes, and reports from {count(len(records), 'request')}")
-    return "\n".join(lines + ["", "Open and newer sessions stay. Deleted chats can't be brought back."])
+    return "\n".join(lines + ["", "Open and newer sessions stay. Deleted chats can't be brought back.",
+                             "I keep the numbers, such as tokens and time, but none of your words."])
 
 
 def run(home, ask=input):
@@ -88,6 +89,11 @@ def run(home, ask=input):
         still_old, still_unused = find(home)
         names = [name for name in old if name in still_old]
         numbers = [number for number in records if number in still_unused]
+        folders = [path for number in numbers for path in still_unused[number] if path.is_dir()]
+        try:
+            stats.keep(home, folders)
+        except OSError as exc:
+            raise session.SessionError(f"I couldn't save the numbers: {exc.strerror}. So I deleted nothing.") from exc
         try:
             # Sessions go first. If this stops halfway, the next clean-up finds the rest.
             for name in names:
@@ -98,4 +104,5 @@ def run(home, ask=input):
         except OSError as exc:
             raise session.SessionError(f"I couldn't delete everything: {exc.strerror}. "
                                        "Run it again to finish.") from exc
-    return f"Done. Deleted {count(len(names), 'session')} and the records of {count(len(numbers), 'request')}."
+    done = f"Done. Deleted {count(len(names), 'session')} and the records of {count(len(numbers), 'request')}."
+    return f"{done} Their numbers are in {stats.FILE}." if folders else done
