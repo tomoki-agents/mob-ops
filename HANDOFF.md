@@ -27,6 +27,7 @@ For a new Claude Code session. Written 2026-12-26. Git and the code win if they 
 | `--resume`, `--close` | Work. Tab lists the sessions (zsh) |
 | `--ask "question"` | Works. One quick answer |
 | `--clean-up` | Works. Deletes what was not used in 3 days, after a yes |
+| `/roll` in a chat | Works. Starts a fresh session any time |
 | `--roll` | **Not built** |
 | `--coach` | **Not built** |
 
@@ -38,7 +39,7 @@ The flow diagram is at the top of [the design](docs/design.md#what-runs-today).
 
 One small branch each. The scenarios are **proposals: agree on each with the user first.**
 
-**1. `--roll`: start fresh whenever the user wants.** Most of it exists: `mob/session/handoff.py` writes the handoff, and `reply_to_offer` in `mob/session/session.py` and `move` in `mob/terminal/watch.py` do the switch.
+**1. `--roll`: do what `/roll` does, from outside the chat.** Most of it exists: `mob/session/handoff.py` writes the handoff, and `roll` in `mob/session/session.py` and `move` in `mob/terminal/watch.py` do the switch.
 
 ```gherkin
 Scenario: Starting fresh early
@@ -48,7 +49,7 @@ Scenario: Starting fresh early
   And rental stays saved
 ```
 
-To settle: should typing `/roll` in the chat do the same? What happens if the session is busy, closed, or empty? Add Tab for it too.
+To settle: what happens if the session is busy, closed, or empty? Add Tab for it too.
 
 **2. Save the numbers.** The Coach learns from past requests, but clean-up deletes them. Keep tokens, time, retries, and results, without any chat text.
 
