@@ -7,7 +7,8 @@ import sys
 import time
 from datetime import datetime
 
-from . import color, session
+from .. import color
+from ..session import session
 
 SOCKET = "mob-ops"      # its own tmux server, so it never touches the user's other sessions
 PANES = ("scout", "critic", "driver", "totals")

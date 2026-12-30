@@ -8,7 +8,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from mob import loop, thread  # noqa: E402
+from mob.engine import loop, thread  # noqa: E402
 from skills.mac_checkup import skill as checkup  # noqa: E402
 
 FACTS = {"disk": {"reading": "874 GB free of 995 GB (88% free)", "status": "ok"},

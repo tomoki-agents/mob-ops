@@ -9,7 +9,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 import skills  # noqa: E402
-from mob import approved, loop, thread  # noqa: E402
+from mob.engine import approved, loop, thread  # noqa: E402
 
 PLANTS = """
 TITLE, CHECKS, LABELS, WORDS = "Plant check", ("soil",), {"soil": "Soil"}, {}
@@ -88,7 +88,7 @@ class ApprovedTest(unittest.TestCase):
     def test_the_mob_never_names_a_skill(self):
         names = [folder.name for folder in (ROOT / "skills").iterdir() if (folder / "skill.py").exists()]
         self.assertIn("mac_checkup", names)
-        for file in [ROOT / "mob-ops", *(ROOT / "mob").glob("*.py")]:
+        for file in [ROOT / "mob-ops", *(ROOT / "mob").rglob("*.py")]:
             for name in names:
                 self.assertNotIn(name, file.read_text(encoding="utf-8"), file.name)
 

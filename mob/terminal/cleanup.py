@@ -4,7 +4,9 @@ import subprocess
 import time
 from datetime import datetime
 
-from . import session, thread, watch
+from ..engine import thread
+from ..session import session
+from . import watch
 
 DAYS = 3
 

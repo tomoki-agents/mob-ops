@@ -3,7 +3,8 @@ import json
 import re
 from datetime import datetime
 
-from . import approved, loop, request, session as sessions
+from ..engine import approved, loop, request
+from . import session as sessions
 
 NOTHING = "Nothing planned. Tell me what you'd like to look at."
 MOST = 30       # requests given to the model; older ones are in the previous handoff
