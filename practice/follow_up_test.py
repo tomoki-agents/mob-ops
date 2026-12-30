@@ -63,7 +63,7 @@ CASES = [
 
 
 def main():
-    instructions = (loop.ROOT / "skills" / "navigator.md").read_text(encoding="utf-8")
+    instructions = (loop.ROOT / "roles" / "navigator.md").read_text(encoding="utf-8")
     failed = 0
     with model.server():
         for note, request, expected in CASES:

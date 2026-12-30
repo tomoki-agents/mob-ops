@@ -60,7 +60,7 @@ Scenario: Keeping the numbers
   And none of my words are
 ```
 
-**3. `--coach`: review past requests and suggest one change.** Code picks the worst few, and the model reads only those. It only suggests. See [the Coach](docs/design.md#getting-better-the-coach) and [its scope](skills/coach.md). This probably needs more than one slice.
+**3. `--coach`: review past requests and suggest one change.** Code picks the worst few, and the model reads only those. It only suggests. See [the Coach](docs/design.md#getting-better-the-coach) and [its scope](roles/coach.md). This probably needs more than one slice.
 
 **Later, in order:** practice receipts through the whole mob, NAS filing, the phone chat page over Tailscale, a morning homelab note, Reolink. See the [build order](docs/design.md#build-order).
 

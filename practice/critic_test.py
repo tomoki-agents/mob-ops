@@ -30,7 +30,7 @@ PLANTED = [
 
 
 def main():
-    instructions = (loop.ROOT / "skills" / "critic.md").read_text(encoding="utf-8")
+    instructions = (loop.ROOT / "roles" / "critic.md").read_text(encoding="utf-8")
     failed = 0
     with model.server():
         for what, line, text in PLANTED:
