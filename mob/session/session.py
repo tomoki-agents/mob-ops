@@ -14,7 +14,7 @@ ROLL_AFTER = 10  # requests before offering a fresh session, and before offering
 GO, NOT_YET = {"go", "yes", "y"}, {"no", "n", "not yet"}
 CHANGE = re.compile(r"(?:re-?plan|no)\b[\s,.:!-]*(.*)", re.IGNORECASE | re.DOTALL)
 SHOWN = 20      # how much of the old chat to print when coming back
-HELP = "/leave  step away, it keeps running\n/close  shut this session, the chat is saved\n/help   show this"
+HELP = "/roll   start a fresh session, this one is saved\n/leave  step away, it keeps running\n/close  shut this session, the chat is saved\n/help   show this"
 
 
 def command():
@@ -141,6 +141,11 @@ def chat(session, leave, close, move):
             return close()
         if question == "/leave":
             leave()
+        elif question == "/roll":
+            if session.threads():
+                roll(session, question, move)
+            else:  # Only shown, not saved, so a plan that is waiting for a reply keeps waiting.
+                say("mob", "There's nothing to hand over yet. Ask me something first.")
         elif question.startswith("/"):
             print(HELP + "\n")
         elif len(question) > 2000:
@@ -162,7 +167,7 @@ def tell(session, message):
 def offer(session):
     """Ask about starting fresh. Nothing changes unless the user says go."""
     tell(session, f"We've covered a lot here, and I only remember the last {REMEMBERED} requests.\n"
-                  "Want to start a fresh session? Say go, or just keep chatting.")
+                  "Type /roll to start a fresh session, or just keep chatting.")
     session.add("roll", "offered")
 
 
@@ -199,26 +204,32 @@ def reply_to_plan(session, reply):
     return True
 
 
+def roll(session, said, move):
+    """Write the handoff and move to the new session. If that fails, stay in this one."""
+    from . import handoff  # Here, because handoff also needs this file.
+    session.add("you", said)
+    print(color.paint("      (writing the handoff)", color.QUIET), flush=True)
+    try:
+        new = handoff.create(session, progress)
+    except (KeyboardInterrupt, thread.Busy, model.ModelError) as exc:
+        tell(session, f"{exc or 'Stopped.'} We're still in this session. Type /roll to try again.")
+        session.add("roll", "offered")
+        return
+    session.add("roll", "go")
+    try:
+        move(new.name)
+    except subprocess.CalledProcessError:
+        tell(session, f"The handoff is saved, but I couldn't switch windows. Type /close, then run: "
+                      f"{command()} {new.name}")
+
+
 def reply_to_offer(session, reply, move):
-    session.add("you", reply)
+    """A plain go or no also works, right after an offer."""
     if reply.lower().strip(".! ") in GO:
-        from . import handoff  # Here, because handoff also needs this file.
-        print(color.paint("      (writing the handoff)", color.QUIET), flush=True)
-        try:
-            new = handoff.create(session, progress)
-        except (KeyboardInterrupt, thread.Busy, model.ModelError) as exc:
-            tell(session, f"{exc or 'Stopped.'} We're still in this session. Say go to try again.")
-            session.add("roll", "offered")
-            return
-        session.add("roll", "go")
-        try:
-            move(new.name)
-        except subprocess.CalledProcessError:
-            tell(session, f"The handoff is saved, but I couldn't switch windows. Type /close, then run: "
-                          f"{command()} {new.name}")
-    else:
-        session.add("roll", "not yet")
-        tell(session, "OK, let's carry on.")
+        return roll(session, reply, move)
+    session.add("you", reply)
+    session.add("roll", "not yet")
+    tell(session, "OK, let's carry on.")
 
 
 def answer(session, question, said=None):

@@ -169,6 +169,36 @@ class HandoffTest(unittest.TestCase):
         move = self.reply_go(mock.Mock(return_value=mock.Mock(**{"name": "x"}, spec=["name"])))
         self.assertEqual(move.call_count, 1)
 
+    def type_roll(self, source, create, *more):
+        """Type /roll in a chat. Returns the names it moved to."""
+        moved = []
+        with mock.patch("builtins.input", side_effect=["/roll", *more, "/close"]), \
+                mock.patch.object(handoff, "create", create), contextlib.redirect_stdout(io.StringIO()) as out:
+            session.chat(source, None, lambda: None, moved.append)
+        self.screen = out.getvalue()
+        return moved
+
+    def test_roll_works_without_an_offer(self):
+        self.old.add("roll", "not yet")
+        new = self.hand_off(DRAFT)
+        create = mock.Mock(return_value=new)
+        self.assertEqual(self.type_roll(self.old, create), ["rental-2"])
+        self.assertEqual(create.call_count, 1)
+        self.assertTrue(self.old.exists())
+
+    def test_roll_with_nothing_to_hand_over(self):
+        new = self.hand_off(DRAFT)                                # it has a plan, but no requests yet
+        create = mock.Mock()
+        self.assertEqual(self.type_roll(new, create), [])
+        create.assert_not_called()
+        self.assertIn("nothing to hand over yet", self.screen)
+        self.assertEqual(new.waiting(), ("plan", "check"))        # the plan is still waiting for a reply
+
+    def test_roll_can_be_tried_again(self):
+        create = mock.Mock(side_effect=[model.ModelError("No model."), self.hand_off(DRAFT)])
+        self.assertEqual(self.type_roll(self.old, create, "/roll"), ["rental-2"])
+        self.assertIn("Type /roll to try again", self.screen)
+
     def test_failure_stays_here_and_can_be_retried(self):
         for problem in (model.ModelError("No model."), thread.Busy("Busy."), KeyboardInterrupt()):
             move = self.reply_go(mock.Mock(side_effect=problem))
