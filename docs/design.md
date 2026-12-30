@@ -206,6 +206,14 @@ A small folder that answers four questions:
 3. Which tools does it use?
 4. How do we know it worked?
 
+```text
+skills/mac_checkup/
+  skill.md     the four answers
+  skill.py     the code that looks, and the wording the mob needs
+```
+
+To add one, make its folder, then add its name to the [approved list](../policies/approved-skills.txt). A folder that is not listed never runs.
+
 A new skill should not need changes to the mob. The homelab note and Reolink are the tests of that.
 
 ## Guardrails

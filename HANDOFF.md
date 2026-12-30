@@ -5,7 +5,7 @@ For a new Claude Code session. Written 2026-12-26. Git and the code win if they 
 ## Start like this
 
 1. Read this page, then [CLAUDE.md](CLAUDE.md) and [guardrails](policies/guardrails.md). Open [the design](docs/design.md) only for the part you need.
-2. Run `git status`, `git branch`, and `git log --oneline -5`. If the branch `remove-old-code` is not in `main` yet, ask the user about merging and pushing it before starting anything new.
+2. Run `git status`, `git branch`, and `git log --oneline -5`. If a branch is not in `main` yet, ask the user about it before starting anything new.
 3. Run the tests: `python3 -m unittest discover -s tests`
 4. Tell the user in a few lines where things stand, then propose the first item under [Next steps](#next-steps). Wait for a yes before writing code.
 

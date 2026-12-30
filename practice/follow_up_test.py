@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from mob import loop, model, session  # noqa: E402
+from mob import approved, loop, model, session  # noqa: E402
 
 MAC = "Asked: How is my Mac doing? Looked at: disk, memory, uptime. Answer: Your Mac is performing well."
 STORAGE = "Asked: What about storage? Looked at: disk. Answer: Your Mac storage is doing well."
@@ -64,12 +64,13 @@ CASES = [
 
 def main():
     instructions = (loop.ROOT / "roles" / "navigator.md").read_text(encoding="utf-8")
+    skills = approved.skills()
     failed = 0
     with model.server():
         for note, request, expected in CASES:
             given = (f"{loop.BEFORE}\n{note}\n\n" if note else "") + f"The user's request:\n{request}"
-            reply, tokens, _ = model.ask(f"{instructions}\n---\n\n{loop.NAVIGATOR_TASK}\n\n---\n\n{given}",
-                                         loop.NAVIGATOR_FORM)
+            reply, tokens, _ = model.ask(f"{instructions}\n---\n\n{loop.navigator_task(skills)}\n\n---\n\n{given}",
+                                         loop.navigator_form(skills))
             plan = json.loads(reply)
             picked = set(plan["checks"]) if plan["recipe"] != "none" else set()
             failed += picked != expected

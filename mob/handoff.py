@@ -3,15 +3,16 @@ import json
 import re
 from datetime import datetime
 
-from skills.mac_checkup import checkup
-
-from . import loop, request, session as sessions
+from . import approved, loop, request, session as sessions
 
 NOTHING = "Nothing planned. Tell me what you'd like to look at."
 MOST = 30       # requests given to the model; older ones are in the previous handoff
 ITEMS = {"type": "array", "items": loop.SHORT, "maxItems": 5}
 FORM = loop.form(doing=loop.SHORT, wants=ITEMS, known=ITEMS, open=ITEMS, next=loop.SHORT)
-TASK = """Your task: write a handoff, so a new session can carry on without reading this chat.
+
+
+def task(skills):
+    return f"""Your task: write a handoff, so a new session can carry on without reading this chat.
 
 Rules:
 - Use only what is below. Copy numbers exactly. Do not guess or add advice.
@@ -23,7 +24,7 @@ Form:
 - wants: plans, worries, limits, and preferences the user told us, close to their own words. Never questions.
 - known: what we found out, most important first.
 - open: questions the user asked that were not fully answered, and things we could not do.
-- next: always one full sentence. The most useful next step, using only checks of disk, memory, or uptime.
+- next: always one full sentence. The most useful next step, using only checks of {loop.topics(skills)}.
 If there is nothing to say for wants, known, or open, leave that list empty."""
 
 
@@ -43,6 +44,7 @@ def transcript(session):
 def last_readings(session):
     """The newest reading of each check, read from the logs by code."""
     found = {}
+    labels = {check: skill.LABELS[check] for skill in approved.skills().values() for check in skill.CHECKS}
     for number in reversed(session.threads()):
         file = session.home / "threads" / number / "facts.json"
         try:
@@ -51,8 +53,9 @@ def last_readings(session):
         except (OSError, ValueError):
             continue
         for name, fact in facts.items():
-            found.setdefault(name, f"{loop.LABELS[name]}: {fact['reading']} [{fact['status']}] ({when})")
-    return [found[name] for name in checkup.CHECKS if name in found]
+            if name in labels:
+                found.setdefault(name, f"{labels[name]}: {fact['reading']} [{fact['status']}] ({when})")
+    return [found[name] for name in labels if name in found]
 
 
 def next_name(session):
@@ -73,7 +76,7 @@ def summarize(mob, given):
     """Ask the Navigator for the handoff. Returns None if two tries could not be trusted."""
     allowed = loop.numbers(given)  # Taken now, because a refusal below repeats the invented numbers.
     for _ in (1, 2):
-        draft, _ = mob.ask("navigator", TASK, given, FORM)
+        draft, _ = mob.ask("navigator", task(mob.skills), given, FORM)
         words = " ".join([draft["doing"], draft["next"], *draft["wants"], *draft["known"], *draft["open"]])
         invented = sorted(loop.numbers(words) - allowed)
         if not invented:

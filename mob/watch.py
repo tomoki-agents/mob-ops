@@ -117,7 +117,7 @@ def describe(step):
     what, quiet, status = step["what"], color.QUIET, color.STATUS
     if what == "started":
         return [("working...", quiet)]
-    if what == "tool" and step["tool"] == "checkup.look":
+    if what == "tool" and "facts" in step:
         return [(f"  {name}: {fact['reading']} [{fact['status']}]", status[fact["status"]])
                 for name, fact in step["facts"].items()]
     if what == "tool":

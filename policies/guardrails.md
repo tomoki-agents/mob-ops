@@ -24,7 +24,8 @@ Only the user approves changes to instructions, and only through GitHub.
 
 1. Code gives each agent only the tools and inputs in its column. A tool it does not have cannot be called.
 2. Code checks every answer against the role's form. Extra fields or actions are refused.
-3. **Out of scope means stop.** The action is blocked and recorded, and the Navigator tells the user. It is not retried.
+3. Only skills in [approved-skills.txt](approved-skills.txt) are loaded. A folder in `skills/` that is not listed never runs.
+4. **Out of scope means stop.** The action is blocked and recorded, and the Navigator tells the user. It is not retried.
 
 ## Always
 
