@@ -113,7 +113,7 @@ class Mob:
 
     def ask(self, role, task, given, shape):
         """Call one worker with a fresh context: its role, its task, and only what it needs."""
-        instructions = (ROOT / "skills" / f"{role}.md").read_text(encoding="utf-8")
+        instructions = (ROOT / "roles" / f"{role}.md").read_text(encoding="utf-8")
         prompt = f"{instructions}\n---\n\n{task}\n\n---\n\n{given}"
         key = hashlib.sha256(prompt.encode()).hexdigest()
         if key in self.seen:
