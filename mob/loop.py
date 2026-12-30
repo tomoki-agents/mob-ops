@@ -5,7 +5,7 @@ import re
 import time
 from pathlib import Path
 
-from . import checkup
+from skills.mac_checkup import checkup
 
 ROOT = Path(__file__).resolve().parent.parent
 BUDGET = 6          # model calls per request

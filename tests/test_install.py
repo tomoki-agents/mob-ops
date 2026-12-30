@@ -68,7 +68,7 @@ class InstallTest(unittest.TestCase):
     @unittest.skipUnless(shutil.which("zsh"), "needs zsh")
     def test_tab_shows_the_saved_sessions(self):
         repo = self.bin / "it's a repo"
-        for name in ("mob", "completions"):
+        for name in ("mob", "skills", "completions"):
             shutil.copytree(ROOT / name, repo / name)
         for name in ("mob-ops", "install.sh"):
             shutil.copy(ROOT / name, repo / name)

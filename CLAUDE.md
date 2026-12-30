@@ -25,11 +25,12 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 
 | Folder | Holds |
 |---|---|
-| `mob-ops`, `mob/` | The command, the loop, and the Mac check-up |
+| `mob-ops`, `mob/` | The command, and the team that runs each request |
 | `completions/` | What the Tab key offers in zsh |
 | `docs/` | Design and tool reference |
 | `practice/` | Made-up receipts, answers, and the model test |
 | `roles/` | One strict scope per role: Navigator, Scout, Critic, Driver, Coach |
+| `skills/` | What the mob can do, one folder each: the Mac check-up so far |
 | `policies/` | Guardrails, and how agents talk to the user |
 | `tests/` | Tests with a stand-in for the model |
 
