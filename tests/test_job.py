@@ -9,6 +9,7 @@ from unittest import mock
 
 from mob.domain import draft, plan
 from mob.harness import request, session, thread
+from skills.files import skill as files
 from skills.mac_checkup import skill as checkup
 
 FACTS = {"disk": {"reading": "874 GB free of 995 GB (88% free)", "status": "ok"},
@@ -193,6 +194,19 @@ class JobTest(unittest.TestCase):
                 found = self.session.job()["found"][0]
                 self.assertIn("874 GB free of 995 GB", found)
                 self.assertIn("From overview:", found)
+
+    def test_readings_are_kept_when_another_part_brings_nothing(self):
+        mine = {"meaning": "What is a good amount to keep free?", "next": "answer", "checks": []}
+        search = {"meaning": "Which files mention zebrafish?", "next": "files", "checks": ["find"]}
+        for name, more, answers in (("from memory", mine, [{"next": "answer", "answer": "Keep MY-GUESS free."}]), ("no file", search, [])):
+            with self.subTest(name), mock.patch.object(files, "search", return_value=(["zebrafish"], [], False)):
+                self.session.create()
+                self.session.save_job(None)
+                screen = self.chat([BIG, "go"], PLAN, {**ROUTE, "more": [more]}, *answers)
+                self.assertNotIn("found nothing to use", screen.split(BIG)[-1])
+                found, = self.session.job()["found"]
+                self.assertIn("874 GB free of 995 GB", found)
+                self.assertNotIn("MY-GUESS", found)      # What comes from memory is not a finding.
 
     def test_text_from_a_file_stays_out_of_the_chat_note(self):
         self.chat([BIG, "go"], PLAN, ROUTE)
