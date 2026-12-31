@@ -12,6 +12,7 @@ from mob.domain import chat, routing  # noqa: E402
 from mob.harness import approved, model, session  # noqa: E402
 from mob.harness.request import role  # noqa: E402
 
+NUMBER = "- Most recent: Asked: How much space is left? Looked at: disk. Answer: You have 881 GB free of 995 GB."
 MAC = "Asked: How is my Mac doing? Looked at: disk, memory, uptime. Answer: Your Mac is performing well."
 STORAGE = "Asked: What about storage? Looked at: disk. Answer: Your Mac storage is doing well."
 TIME = "Asked: How long has my Mac been on? Looked at: uptime. Answer: It has been on for 6 hours."
@@ -95,6 +96,15 @@ CASES = [
     (ALL, "how do I make my bed faster?", set()),
     ("", "how do I free up space on a Mac?", set()),
     ("", "what is a critic in reinforcement learning?", set()),
+    # A cause is not known, but how things are now is.
+    ("", "why is my Mac slow?", {"disk", "memory", "uptime"}),
+    ("", "why did my Mac restart?", {"disk", "memory", "uptime"}),
+    ("", "why is my disk filling up?", {"disk"}),
+    ("", "why are Macs expensive?", set()),
+    # An old reading in the chat must not be used again.
+    (NUMBER, "will a 50 GB game fit?", {"disk"}),
+    (NUMBER, "how full is it?", {"disk"}),
+    (NUMBER, "what is an SSD?", set()),
     # Close to a follow-up, but not one.
     (DISK, "how is my whole Mac doing?", {"disk", "memory", "uptime"}),
     (MIXED, "check everything again", {"disk", "memory", "uptime"}),
@@ -113,7 +123,7 @@ def main():
             reply, tokens, _ = model.ask(f"{instructions}\n---\n\n{routing.navigator_task(skills)}\n\n---\n\n{given}",
                                          routing.navigator_form(skills))
             plan = json.loads(reply)
-            picked = set(routing.settle(skills, plan, note)[1])
+            picked = set(routing.settle(skills, plan, note, request)[1])
             failed += picked != expected
             print(f"{'ok  ' if picked == expected else 'MISS'} {request}  ->  {', '.join(sorted(picked)) or plan['next']}"
                   f"  | {plan['meaning']} | {plan['cannot']} ({tokens} tokens)")

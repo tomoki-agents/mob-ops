@@ -2,8 +2,11 @@
 import re
 
 from . import chat
+from .checks import numbers
 from .forms import SHORT, form
 
+WHY = re.compile(r"\s*(?:why|how come|what's making|what is making)\b", re.IGNORECASE)
+NO_CAUSE = "I can't tell the cause yet, only how things are now."
 BEFORE = "The conversation so far:"
 
 
@@ -79,12 +82,25 @@ def last_looked(skills, note):
     return None, []
 
 
-def settle(skills, plan, note):
-    """Return (what is next, checks). For "is that normal?" the model often picks everything, or answers from memory.
-    Then code uses what was looked at last. A specific choice by the model always stands."""
+def settle(skills, plan, note, said=""):
+    """Return (what is next, checks). The model suggests, and code corrects three known mistakes:
+    - "is that normal?": it picks everything, or answers from memory. Code uses what was looked at last.
+    - It repeats an old reading from the chat. Readings change, so code looks again.
+    - "why is my Mac slow?": it gives up without looking. Code shows how things are now."""
     checks = chosen(skills, plan)
     name, before = last_looked(skills, note)
     vague = not checks or (plan["next"] == name and len(checks) == len(skills[name].CHECKS))
     if plan["same"] and before and vague and plan["next"] != "cannot":
         return name, before
+    if plan["next"] == "answer" and before and old_numbers(plan["answer"], note, said):
+        return name, before
+    if plan["next"] == "cannot" and WHY.match(said):
+        for name, skill in skills.items():
+            if any(words in said.lower() for words in getattr(skill, "ABOUT", ())):
+                return name, list(skill.CHECKS)
     return plan["next"], checks
+
+
+def old_numbers(answer, note, said):
+    """Numbers in the answer that can only come from an earlier reading. Single digits are too common to count."""
+    return {number for number in numbers(answer) & numbers(note.split("\n")[-1]) - numbers(said) if len(number) > 1}

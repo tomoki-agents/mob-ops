@@ -8,7 +8,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from mob.domain import chat, routing  # noqa: E402
+from mob.domain import chat, readings, routing  # noqa: E402
 from mob.harness import thread  # noqa: E402
 from mob.harness.request import mob as plug_in  # noqa: E402
 from mob.orchestration import loop  # noqa: E402
@@ -44,7 +44,7 @@ class MobTest(unittest.TestCase):
         patch.start()
         self.addCleanup(patch.stop)
 
-    def run_mob(self, *answers, request="how is my disk?", note=""):
+    def run_mob(self, *answers, request="why is my disk like this?", note=""):
         script = list(answers)
 
         def ask(prompt, form):
@@ -73,21 +73,53 @@ class MobTest(unittest.TestCase):
         for step in calls:
             self.assertLessEqual({"prompt", "output", "tokens_in", "tokens_out", "seconds", "instructions"}, set(step))
 
+    def test_a_simple_fact_comes_straight_from_code(self):
+        message = self.run_mob(PLAN, request="how is my disk?")
+        self.assertEqual(message, "Disk: 874 GB free of 995 GB (88% free). Looks fine.")
+        self.assertEqual((self.result(), self.mob.calls), ("checked", 1))
+        self.assertIn("874 GB", (self.home / "reports" / "0001.md").read_text())
+        self.assertEqual(self.mob.memory, f"Asked: how is my disk? Looked at: disk. Answer: Looks fine.")
+
+    def test_a_follow_up_that_needs_thinking_still_gets_the_critic(self):
+        """What the user typed counts too, not only how the model put it."""
+        self.run_mob(PLAN, GOOD, verdicts(True, True), request="is that enough?", note="- Most recent: Asked: a")
+        self.assertEqual(self.mob.calls, 3)
+
+    def test_which_questions_need_thinking(self):
+        for text in ("how is my disk?", "how is my Mac doing?", "what about storage?", "check that again", "is my disk ok?",
+                     "how much ram is free right now?", "how long has it been on?", "is that normal?", "and everything else?"):
+            with self.subTest(text=text):
+                self.assertTrue(readings.only_facts(text))
+        for text in ("why is my disk full?", "will a 50 GB game fit?", "is that a lot?", "do I need more of it?",
+                     "is that too long?", "should I be worried?", "am I running out of space?", "is there still room?",
+                     "explain my memory", "is it better than yesterday?", "what does that mean?", "why is it slow"):
+            with self.subTest(text=text):
+                self.assertFalse(readings.only_facts(text))
+
+    def test_plain_answers_say_what_needs_attention(self):
+        labels = {"disk": "Disk", "memory": "Memory", "uptime": "Time on"}
+        self.assertEqual(readings.plain(FACTS, labels), ["Everything looks fine.", "", "- Disk: 874 GB free of 995 GB (88% free)",
+                                                         "- Memory: 94% free of 64 GB", "- Time on: on for 2 days and 3 hours"])
+        full = {**FACTS, "disk": {"reading": "6% free", "status": "problem"}, "uptime": {"reading": "on for 40 days", "status": "watch"}}
+        self.assertEqual(readings.plain(full, labels)[0], "Needs attention: Disk. Worth watching: Time on.")
+        broken = {"memory": {"reading": "could not be read", "status": "unknown"}}
+        self.assertEqual(readings.plain(broken, labels), ["Memory: Could not be read."])
+
     def test_workers_get_only_what_they_need(self):
-        self.run_mob(PLAN, GOOD, verdicts(True, True), request="how is my disk, SECRET-WORD?")
+        self.run_mob(PLAN, GOOD, verdicts(True, True), request="why is my disk, SECRET-WORD?")
         navigator, scout, critic = self.prompts
         self.assertNotIn("874 GB", navigator)
         self.assertNotIn("94% free", scout)
         self.assertNotIn("SECRET-WORD", critic)
 
     def test_only_the_navigator_sees_the_chat_note(self):
-        self.run_mob(PLAN, GOOD, verdicts(True, True), request="and that?", note="1. Asked: SECRET-WORD")
+        self.run_mob(PLAN, GOOD, verdicts(True, True), request="why is that?", note="1. Asked: SECRET-WORD")
         navigator, scout, critic = self.prompts
         self.assertIn("SECRET-WORD", navigator)
         self.assertNotIn("SECRET-WORD", scout + critic)
         self.assertIn("How is my disk?", scout)
-        self.assertNotIn("and that?", scout)
-        self.assertEqual(self.mob.memory, "Asked: How is my disk? Looked at: disk. Answer: Your disk is fine.")
+        self.assertNotIn("why is that?", scout)
+        self.assertEqual(self.mob.memory, "Asked: How is my disk? Looked at: disk. Answer: Looks fine.")
 
     def test_invented_number_is_caught_by_code_and_retried_with_the_reason(self):
         message = self.run_mob(PLAN, BAD, GOOD, verdicts(True, True))
@@ -160,6 +192,23 @@ class MobTest(unittest.TestCase):
             with self.subTest(change=change, before=before):
                 self.assertEqual(routing.settle(skills, {**PLAN, "same": True, **change}, before), expected)
 
+    def test_an_old_reading_is_never_repeated(self):
+        note = "- Most recent: Asked: c Looked at: disk. Answer: You have 881 GB free of 995 GB."
+        stale = {**itself("Yes, you have 881 GB free."), "same": False}
+        self.assertEqual(routing.settle({"mac-checkup": checkup}, stale, note, "will it fit?"), ("mac-checkup", ["disk"]))
+        for answer, said in (("Yes, 881 is odd.", "is 881 odd?"), ("It has 2 parts.", "what is an SSD?")):
+            self.assertEqual(routing.settle({"mac-checkup": checkup}, itself(answer), note, said), ("answer", []))
+
+    def test_why_gets_a_look_and_an_honest_line(self):
+        good = {"headline": "All is well.", "missing": "", "lines": [
+            {"check": "disk", "text": "874 GB is free."}, {"check": "memory", "text": "94% is free."},
+            {"check": "uptime", "text": "It has been on for 2 days."}]}
+        message = self.run_mob(itself("I can't say.", "cannot"), good, verdicts(True, True, True, True), request="why is my Mac slow?")
+        self.assertTrue(message.startswith("All is well."))
+        self.assertTrue(message.endswith(routing.NO_CAUSE))
+        message = self.run_mob(itself("I can't restart it.", "cannot"), request="restart my Mac")
+        self.assertEqual(message, "I can't restart it.")
+
     def test_part_it_cannot_do_is_said(self):
         message = self.run_mob({**PLAN, "cannot": "I can't delete files yet."}, GOOD, verdicts(True, True))
         self.assertTrue(message.endswith("I can't delete files yet."))
@@ -176,7 +225,7 @@ class MobTest(unittest.TestCase):
     def test_budget_and_repeats(self):
         self.run_mob(itself("No.", "cannot"))
         with self.assertRaisesRegex(loop.Stop, "same thing twice"):
-            self.mob.ask("navigator", routing.navigator_task(self.mob.skills), chat.given("", "how is my disk?"), routing.navigator_form(self.mob.skills))
+            self.mob.ask("navigator", routing.navigator_task(self.mob.skills), chat.given("", "why is my disk like this?"), routing.navigator_form(self.mob.skills))
         self.mob.calls = loop.BUDGET
         with self.assertRaisesRegex(loop.Stop, "more steps"):
             self.mob.ask("navigator", routing.navigator_task(self.mob.skills), "new", routing.navigator_form(self.mob.skills))
