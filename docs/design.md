@@ -325,7 +325,8 @@ The model never adds up money, restarts a service, or installs an update.
      1. ~~Notice when it is time, and offer to start fresh.~~ Built. Code offers after 10 requests, because the note only covers the last 3. The prompt itself stays small.
      2. ~~On "go", write a short handoff file, close this session, and open `rental-2`.~~ Built. The model writes what matters, code adds the real readings and refuses invented numbers, and the last 3 requests carry over.
      3. ~~In the new session, the Navigator says the plan back and asks: go, or re-plan?~~ Built. Corrections are saved word for word in the handoff.
-   - `--coach`, once there are runs to learn from.
+   - ~~`--coach` shows the totals and the worst requests.~~ Built. Plain code, no model.
+   - The Coach suggests one change, once there are enough runs to learn from.
 3. Navigator + Scout + Critic read practice receipts into a thread, with recording on from the first run. Nothing is filed.
 4. Run experiments #1 and #2.
 5. First Coach retrospective, on the practice runs.
