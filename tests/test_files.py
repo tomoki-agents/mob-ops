@@ -14,7 +14,7 @@ from mob.harness import thread, watch  # noqa: E402
 from mob.harness.request import mob as plug_in  # noqa: E402
 from skills.files import skill  # noqa: E402
 
-PLAN = {"meaning": "", "same": False, "next": "files", "checks": ["find"], "cannot": "", "answer": ""}
+PLAN = {"meaning": "", "same": False, "next": "files", "checks": ["find"], "more": [], "cannot": "", "answer": ""}
 DRAFT = {"covered": True, "bluf": "Backups run at night.", "points": ["They go to the NAS.", "They are kept 30 days."], "steps": []}
 
 

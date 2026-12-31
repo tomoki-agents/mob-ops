@@ -50,7 +50,7 @@ One branch and one PR per slice, straight into `main`. The scenarios are proposa
 | 1 | Done: the Navigator answers normal questions itself, in one call | Faster, and the base for the rest |
 | 2 | Done: simple facts, such as disk space, come straight from code in one model call | Faster, and a model can't get them wrong |
 | 3 | Done: the Scout can find and read files in approved folders | Covers "where is that file?" and lets `explain` work on any page. Never passwords or keys |
-| 4 | The Navigator says who it is asking, and why | You can follow what the mob is doing |
+| 4 | Done: the Navigator asks up to three helpers in one message, says who and why, and gives one answer | You can ask for two things at once and follow what the mob is doing |
 | 5 | Code decides if a job is big: action words, critical things, how many lookups, how many files | No model needed, and it can be tested. It can go up, never down |
 | 6 | The game plan, in at most 5 slices. Nothing starts until you say go | You and the Navigator agree on the scope before any work |
 | 7 | First change: the Driver drafts, the Critic reviews, the safety gate checks, and you say yes | Start with a document in a test folder |
@@ -71,7 +71,8 @@ Gemma 4, 2026-12-30. Run the scripts in `practice/` to compare.
 | "How is my disk?" | 1 model call, about 1,150 tokens (it was 3 calls, about 2,100) |
 | "Where is that file?" | 1 model call. The search is code |
 | "Will a 50 GB game fit?" | 4 model calls, about 2,600 tokens |
-| Picks the right job (`follow_up_test.py`) | 69 of 71 (36 of the 37 oldest cases; the old menu got 35) |
+| Two simple questions in one message | 1 model call, about 1,400 tokens |
+| Picks the right job (`follow_up_test.py`) | 82 of 83 |
 | Normal questions (`chat_test.py`) | 21 of 21 |
 | Critic, explain, merge request checks | 8 of 8 each |
 
@@ -104,6 +105,8 @@ Four skills, and all of them only read: Mac check-up, files, explain, and merge 
 - **Running the `practice/` checks at the same time needs one shared `ollama serve`.** Otherwise the first to finish stops the server for the rest.
 - **Keep readings out of the chat note.** With a number in it, the model repeated the old one instead of looking again.
 - **Try every slice in the real chat.** Three problems in slice 2 showed up only there.
+- **The model often writes the right question but ticks the wrong boxes.** Let code read the question it wrote, and the user's own words.
+- **Longer instructions cost quality elsewhere.** Slice 4's extra lines broke the "explain" layout until code put a reminder right after the request.
 - **Prompt fixes can backfire.** Rerun the real-model checks listed in [CLAUDE.md](CLAUDE.md) after changing one. If rewording only moves the mistakes around, change the structure instead.
 - **Every line a model writes needs a check.** Random bad answers in `tests/test_strict_rules.py` found one line that nothing checked.
 - **Models invent proof as well as facts.** Let code check every number, and do all counting and copying.
@@ -117,6 +120,6 @@ Four skills, and all of them only read: Mac check-up, files, explain, and merge 
 
 - A number from your own question, such as the 50 in "will a 50 GB game fit?", counts as invented in the first draft, so it costs one more try.
 - "Where is the talking to you page?" explains the page instead of saying where it is, because `explain` takes questions about mob-ops.
-- "Check everything again" checks only the last thing, and "thanks, that's great" can trigger another check.
+- "What does the critic do?" opens the design page instead of the roles page.
 - "What does the critic do?" opens the wrong page, so the answer can be off.
 - In the plan check after `/roll`, a reply starting with "no", such as "no problem", counts as a correction.

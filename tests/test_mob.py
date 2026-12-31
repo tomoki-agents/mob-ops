@@ -4,6 +4,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -17,11 +18,11 @@ from skills.mac_checkup import skill as checkup  # noqa: E402
 FACTS = {"disk": {"reading": "874 GB free of 995 GB (88% free)", "status": "ok"},
          "memory": {"reading": "94% free of 64 GB", "status": "ok"},
          "uptime": {"reading": "on for 2 days and 3 hours", "status": "ok"}}
-PLAN = {"meaning": "How is my disk?", "same": False, "next": "mac-checkup", "checks": ["disk"], "cannot": "", "answer": ""}
+PLAN = {"meaning": "How is my disk?", "same": False, "next": "mac-checkup", "checks": ["disk"], "more": [], "cannot": "", "answer": ""}
 
 
 def itself(answer, kind="answer"):
-    return {"meaning": "", "same": False, "next": kind, "checks": [], "cannot": "", "answer": answer}
+    return {"meaning": "", "same": False, "next": kind, "checks": [], "more": [], "cannot": "", "answer": answer}
 
 
 GOOD = {"headline": "Your disk is fine.", "lines": [{"check": "disk", "text": "You have 874 GB free."}], "missing": ""}
@@ -44,14 +45,14 @@ class MobTest(unittest.TestCase):
         patch.start()
         self.addCleanup(patch.stop)
 
-    def run_mob(self, *answers, request="why is my disk like this?", note=""):
+    def run_mob(self, *answers, request="why is my disk like this?", note="", skills=None, show=lambda who, text: None):
         script = list(answers)
 
         def ask(prompt, form):
             self.prompts.append(prompt)
             answer = script.pop(0)
             return answer if isinstance(answer, str) else json.dumps(answer), 100, 10
-        self.mob = plug_in(thread.Thread(self.home / "threads", self.home / "reports"), ask)
+        self.mob = plug_in(thread.Thread(self.home / "threads", self.home / "reports"), ask, show, skills)
         message = self.mob.run(request, note)
         self.assertEqual(script, [], "some scripted answers were not used")
         return message
@@ -149,7 +150,7 @@ class MobTest(unittest.TestCase):
         self.assertEqual(self.result(), "numbers only")
 
     def test_what_it_cannot_do_is_said_in_one_call(self):
-        message = self.run_mob(itself("I can't order pizza yet.", "cannot"))
+        message = self.run_mob(itself("I can't order pizza yet.", "cannot"), request="order a pizza")
         self.assertTrue(message.startswith("I can't order pizza yet."))
         self.assertFalse((self.home / "reports").exists())
 
@@ -184,7 +185,7 @@ class MobTest(unittest.TestCase):
         for change, before, expected in (
                 ({"next": "answer", "checks": []}, note, ("mac-checkup", ["disk"])),
                 ({"checks": everything}, note, ("mac-checkup", ["disk"])),
-                ({"checks": ["memory"]}, note, ("mac-checkup", ["memory"])),                    # a specific choice stands
+                ({"checks": ["memory"], "meaning": "And memory?"}, note, ("mac-checkup", ["memory"])),                    # a specific choice stands
                 ({"checks": everything, "same": False}, note, ("mac-checkup", everything)),
                 ({"next": "cannot", "checks": []}, note, ("cannot", [])),
                 ({"next": "answer", "checks": []}, "- Most recent: Asked: hi Answer: Hello.", ("answer", [])),
@@ -209,6 +210,93 @@ class MobTest(unittest.TestCase):
         message = self.run_mob(itself("I can't restart it.", "cannot"), request="restart my Mac")
         self.assertEqual(message, "I can't restart it.")
 
+    def test_two_parts_give_one_answer(self):
+        disk = {"meaning": "How is my disk?", "next": "mac-checkup", "checks": ["disk"]}
+        plan = {**PLAN, "meaning": "Find it.", "next": "finder", "checks": [], "more": [disk],
+                "cannot": "I need another helper for that."}
+        finder = SimpleNamespace(TITLE="Finder", CHECKS=("find",), LOOK_FIRST=False, MENU="", HINT="", TOPICS="", OFFER="",
+                                 ASKS={"find": "search your files"}, WHY="I can't see them",
+                                 search=lambda text: ([text], [{"file": "a.md", "score": 9, "line": 0, "text": ""}], False), open_file=None)
+        said = []
+        message = self.run_mob(plan, request="find it and check my disk", skills={"finder": finder, "mac-checkup": checkup},
+                               show=lambda who, text: said.append((who, text)))
+        self.assertEqual(message, "Finder\nI found one file:\n\n- a.md\n\n"
+                                  "Mac check-up\nDisk: 874 GB free of 995 GB (88% free). Looks fine.")
+        self.assertEqual((self.mob.calls, self.result()), (1, "checked"))
+        self.assertIn(("NAVIGATOR", "Asking the Scout to search your files, because I can't see them; and to check the disk, "
+                                    "because that changes all the time"), said)
+        self.assertNotIn("874", self.mob.memory)
+
+        for line, kept in (("I cannot search inside files myself.", False), ("I can't delete files.", True)):
+            message = self.run_mob({**plan, "cannot": line}, skills={"finder": finder, "mac-checkup": checkup})
+            self.assertEqual(line in message, kept)
+
+        finder.search = mock.Mock(side_effect=OSError("it is private"))      # One part fails, and the other still counts.
+        message = self.run_mob(plan, skills={"finder": finder, "mac-checkup": checkup})
+        self.assertIn("I couldn't do this part. I couldn't look there: it is private.", message)
+        self.assertIn("874 GB free", message)
+        self.assertEqual(self.result(), "stopped")
+
+    def test_its_own_answer_and_a_look_together(self):
+        disk = {"meaning": "How is my disk?", "next": "mac-checkup", "checks": ["disk"]}
+        message = self.run_mob({**itself("RAID joins disks."), "more": [disk]}, request="what is RAID, and how is my disk?")
+        self.assertTrue(message.startswith(f"RAID joins disks.\n\n{chat.NOT_CHECKED}\n\nMac check-up\nDisk: 874 GB"))
+        self.assertEqual(self.result(), "answered")     # Part of it was not checked, so it does not count as checked.
+
+    def test_no_empty_answer_when_the_helpers_have_it_all(self):
+        disk = {"meaning": "How is my disk?", "next": "mac-checkup", "checks": ["disk"]}
+        message = self.run_mob({**itself(""), "more": [disk]}, request="how is my disk?")
+        self.assertEqual(message, "Disk: 874 GB free of 995 GB (88% free). Looks fine.")
+
+    def test_a_part_that_no_page_covers_is_answered_anyway(self):
+        page = SimpleNamespace(TITLE="Explain", CHECKS=("design", "rules"), LOOK_FIRST=False, MENU="", HINT="", TOPICS="", OFFER="",
+                               ASKS={"design": "read the design page"}, WHY="it is written there", read=lambda name: "# Design\nPanes.")
+        plan = {**PLAN, "checks": ["disk", "memory", "uptime"],
+                "more": [{"meaning": "What is RAID?", "next": "explain", "checks": ["design"]}]}
+        message = self.run_mob(plan, {"covered": False, "bluf": "", "points": [], "steps": []},
+                               {"next": "answer", "answer": "RAID joins disks."},
+                               request="what is RAID, and how is my memory?", skills={"explain": page, "mac-checkup": checkup})
+        self.assertIn("Memory: 94% free of 64 GB", message)
+        self.assertNotIn("Time on", message)        # The user named one check, so the others are left alone.
+        self.assertTrue(message.endswith(f"RAID joins disks.\n\n{chat.NOT_CHECKED}"))
+        self.assertEqual(self.result(), "answered")
+
+    def test_a_part_for_the_navigator_itself(self):
+        mine = {"meaning": "What is RAID?", "next": "answer", "checks": []}
+        message = self.run_mob({**PLAN, "more": [mine]}, {"next": "answer", "answer": "RAID joins disks."},
+                               request="how is my disk, and what is RAID?")
+        self.assertTrue(message.startswith("Mac check-up\nDisk: 874 GB free"))
+        self.assertTrue(message.endswith(f"RAID joins disks.\n\n{chat.NOT_CHECKED}"))
+        self.assertEqual((self.mob.calls, self.result()), (2, "answered"))
+        self.assertEqual(routing.others({"mac-checkup": checkup}, {**itself("Hi."), "more": [mine]}), [])
+
+    def test_a_request_to_explain_brings_the_layout_along(self):
+        self.assertIn(chat.LAYOUT, chat.given("", "Explain DNS"))
+        self.assertNotIn(chat.LAYOUT, chat.given("", "what is DNS?"))
+
+    def test_checks_named_in_the_question_are_not_forgotten(self):
+        skills = {"mac-checkup": checkup}
+        plan = {**PLAN, "meaning": "Check the disk, memory, and uptime.", "checks": ["uptime"]}
+        self.assertEqual(routing.settle(skills, plan, ""), ("mac-checkup", ["disk", "memory", "uptime"]))
+        self.assertEqual(routing.settle(skills, PLAN, ""), ("mac-checkup", ["disk"]))
+        note = "- Most recent: Asked: c Looked at: uptime. Answer: d"
+        wide = {**plan, "same": True}
+        self.assertEqual(routing.settle(skills, wide, note, "check everything again")[1], ["disk", "memory", "uptime"])
+        self.assertEqual(routing.settle(skills, wide, note, "so am I good?")[1], ["uptime"])
+        gave_up = itself("", "cannot")
+        self.assertEqual(routing.settle(skills, gave_up, "", "why is my disk filling up?"), ("mac-checkup", ["disk"]))
+        self.assertEqual(routing.settle(skills, gave_up, "", "why is the sky blue?"), ("cannot", []))
+
+    def test_code_tidies_the_list_of_parts(self):
+        skills = {"mac-checkup": checkup}
+        item = {"meaning": "And memory?", "next": "mac-checkup", "checks": ["memory"]}
+        plan = {**PLAN, "more": [item, item, {**item, "checks": []}, {**item, "meaning": " "}]}
+        more = routing.others(skills, plan)
+        self.assertEqual(more, [("mac-checkup", ["memory"], "And memory?")])
+        self.assertEqual(routing.joined(skills, [("mac-checkup", ["disk"], "Disk?"), *more]),
+                         [("mac-checkup", ["disk", "memory"], "Disk? And memory?")])
+        self.assertIn("outside its job", self.run_mob({**PLAN, "more": [item] * routing.MOST_PARTS}))
+
     def test_part_it_cannot_do_is_said(self):
         message = self.run_mob({**PLAN, "cannot": "I can't delete files yet."}, GOOD, verdicts(True, True))
         self.assertTrue(message.endswith("I can't delete files yet."))
@@ -223,9 +311,9 @@ class MobTest(unittest.TestCase):
         self.assertFalse((self.home / "reports").exists())
 
     def test_budget_and_repeats(self):
-        self.run_mob(itself("No.", "cannot"))
+        self.run_mob(itself("No.", "cannot"), request="order a pizza")
         with self.assertRaisesRegex(loop.Stop, "same thing twice"):
-            self.mob.ask("navigator", routing.navigator_task(self.mob.skills), chat.given("", "why is my disk like this?"), routing.navigator_form(self.mob.skills))
+            self.mob.ask("navigator", routing.navigator_task(self.mob.skills), chat.given("", "order a pizza"), routing.navigator_form(self.mob.skills))
         self.mob.calls = loop.BUDGET
         with self.assertRaisesRegex(loop.Stop, "more steps"):
             self.mob.ask("navigator", routing.navigator_task(self.mob.skills), "new", routing.navigator_form(self.mob.skills))

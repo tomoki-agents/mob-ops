@@ -7,6 +7,10 @@ from .forms import SHORT, form
 
 WHY = re.compile(r"\s*(?:why|how come|what's making|what is making)\b", re.IGNORECASE)
 NO_CAUSE = "I can't tell the cause yet, only how things are now."
+WIDER = re.compile(r"\b(?:everything|all of|both|the first)\b", re.IGNORECASE)    # more than the last look
+HELPER = re.compile(r"\bhelpers?\b|\bmyself\b|\bhand (?:you|it|this) over\b", re.IGNORECASE)
+MOST_PARTS = 3      # helpers for one message; a bigger job needs a plan first
+ITSELF = "answer"   # a part that the Navigator answers by itself
 BEFORE = "The conversation so far:"
 
 
@@ -21,12 +25,15 @@ def topics(skills):
 
 def navigator_form(skills):
     choices = [check for skill in with_choices(skills) for check in skill.CHECKS]
+    checks = {"type": "array", "items": {"type": "string", "enum": choices}} if choices else \
+        {"type": "array", "items": {"type": "string"}, "maxItems": 0}
     return form(
         meaning=SHORT,
         same={"type": "boolean"},
         next={"type": "string", "enum": ["answer", "cannot", *skills]},
-        checks={"type": "array", "items": {"type": "string", "enum": choices}} if choices else
-        {"type": "array", "items": {"type": "string"}, "maxItems": 0},
+        checks=checks,
+        more={"type": "array", "maxItems": MOST_PARTS - 1, "items": form(
+            meaning=SHORT, next={"type": "string", "enum": [ITSELF, *skills]}, checks=checks)},
         cannot=SHORT,
         answer=chat.ANSWER)
 
@@ -57,7 +64,10 @@ Form:
   weather, news, or prices, or needs something to be done or looked at that no helper does.
 - checks: only for a helper, only the checks the request needs. {hints}
   Words like "that", "it", or "again" mean only what the most recent request looked at. Otherwise an empty list.
-- cannot: only for a helper. If part of the request needs more than its readings, one short, friendly sentence
+- more: an empty list, unless the user asks for separate things and one of them needs a helper. Then one entry for each
+  other thing, with "answer" for one you can answer yourself, and meaning is only about the first thing. Checks of the
+  same helper are not separate things.
+- cannot: only for a helper. If part of the request needs something no helper does, one short, friendly sentence
   telling the user which part you can't do yet. This includes changing things and explaining causes, such as why
   something is slow. Otherwise an empty string.
 - answer: for a helper, an empty string. {chat.STYLE}"""
@@ -68,7 +78,51 @@ def chosen(skills, plan):
     skill = skills.get(plan["next"])
     if not skill:
         return []
-    return [name for name in skill.CHECKS if name in plan["checks"] or len(skill.CHECKS) == 1]
+    picked = {*plan["checks"], *(named(skill, plan["meaning"]) if plan["checks"] else ())}
+    return [name for name in skill.CHECKS if name in picked or len(skill.CHECKS) == 1]
+
+
+def named(skill, text):
+    """The checks that the text names. The model sometimes writes the right question but picks too few checks."""
+    words = set(re.findall(r"[a-z]+", text.lower()))
+    return [check for check, names in getattr(skill, "NAMES", {}).items() if names & words]
+
+
+def others(skills, plan):
+    """The other parts of the message: (helper, checks, question). Code drops empty and double ones, and a part for the
+    Navigator itself if its main answer is already its own."""
+    found = []
+    for item in plan["more"]:
+        checks, question = chosen(skills, item), item["meaning"].strip()
+        needed = checks or (item["next"] == ITSELF and plan["next"] in skills)
+        if needed and question and (item["next"], checks) not in [(name, before) for name, before, _ in found]:
+            found.append((item["next"], checks, question))
+    return found
+
+
+def joined(skills, parts):
+    """Two parts for a helper that takes readings become one, so it looks only once."""
+    found = []
+    for name, checks, question in parts:
+        same = next((index for index, part in enumerate(found) if part[0] == name and hasattr(skills.get(name), "look")), None)
+        if same is None:
+            found.append((name, checks, question))
+        else:
+            both = {*found[same][1], *checks}
+            found[same] = (name, [check for check in skills[name].CHECKS if check in both], f"{found[same][2]} {question}")
+    return found
+
+
+def asking(skills, parts):
+    """The line that says who is asked, and why. Code writes it, from words that each skill brings."""
+    jobs = []
+    for name, checks, _ in parts:
+        if name == ITSELF:
+            continue
+        asks = skills[name].ASKS
+        job = " and ".join(asks[check] for check in checks)
+        jobs.append(f"{job}, because {skills[name].WHY}")
+    return "Asking the Scout to " + "; and to ".join(jobs)
 
 
 def last_looked(skills, note):
@@ -83,14 +137,16 @@ def last_looked(skills, note):
 
 
 def settle(skills, plan, note, said=""):
-    """Return (what is next, checks). The model suggests, and code corrects three known mistakes:
+    """Return (what is next, checks). The model suggests, and code corrects known mistakes:
     - "is that normal?": it picks everything, or answers from memory. Code uses what was looked at last.
     - It repeats an old reading from the chat. Readings change, so code looks again.
     - "why is my Mac slow?": it gives up without looking. Code shows how things are now."""
     checks = chosen(skills, plan)
+    if plan["more"] and checks and len(checks) == len(skills[plan["next"]].CHECKS) and not WIDER.search(said):
+        checks = named(skills[plan["next"]], said) or checks  # "What is RAID, and how is my memory?" needs one check.
     name, before = last_looked(skills, note)
     vague = not checks or (plan["next"] == name and len(checks) == len(skills[name].CHECKS))
-    if plan["same"] and before and vague and plan["next"] != "cannot":
+    if plan["same"] and before and vague and not (checks and WIDER.search(said)) and plan["next"] != "cannot":
         return name, before
     if plan["next"] == "answer" and before and old_numbers(plan["answer"], note, said):
         return name, before
@@ -98,6 +154,8 @@ def settle(skills, plan, note, said=""):
         for name, skill in skills.items():
             if any(words in said.lower() for words in getattr(skill, "ABOUT", ())):
                 return name, list(skill.CHECKS)
+            if named(skill, said):
+                return name, named(skill, said)
     return plan["next"], checks
 
 

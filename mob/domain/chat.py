@@ -19,6 +19,12 @@ STYLE = """For "cannot", one or two short, friendly sentences on what you can't 
   lines that start with "- "."""
 
 
+# Code spots the word and puts this right after the request, because the model often forgets it in the long instructions.
+EXPLAIN = re.compile(r"\bexplain\b", re.IGNORECASE)
+LAYOUT = """(If you answer this yourself: one or two sentences with the main point, an empty line, "Short version:", then 2 to 5
+lines that start with "- " and end with a period.)"""
+
+
 def offers(skills):
     listed = "\n".join(f"- {skill.OFFER}" for skill in skills.values())
     return f"If the user asks what you can do, these also work when asked for directly:\n{listed}"
@@ -38,7 +44,8 @@ Form:
 
 
 def given(before, request, now=None):
-    return f"Today is {now or datetime.now():%A, %B %d, %Y}.\n\n{before}The user's request:\n{request}"
+    text = f"Today is {now or datetime.now():%A, %B %d, %Y}.\n\n{before}The user's request:\n{request}"
+    return f"{text}\n\n{LAYOUT}" if EXPLAIN.search(request) else text
 
 
 def clean(text):

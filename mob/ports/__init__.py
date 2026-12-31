@@ -31,3 +31,5 @@ class Skill(Protocol):
     TOPICS: str
     OFFER: str
     LOOK_FIRST: bool
+    ASKS: dict      # what the Scout is asked to do, for each check
+    WHY: str        # why the Navigator can't know it by itself

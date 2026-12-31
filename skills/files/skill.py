@@ -30,6 +30,8 @@ this to up us was we were what what's when where where's which who with word wor
 TITLE = "Files"
 CHECKS = ("find", "read")
 LOOK_FIRST = False
+ASKS = {"find": "search your files", "read": "read the file"}
+WHY = "I don't know what's in them without looking"
 
 # Wording for the Navigator.
 MENU = """looks in the folders the user approved. find: says where a file is, or which files mention something.

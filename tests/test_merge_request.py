@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT))
 from mob.harness import request, thread, watch  # noqa: E402
 from skills.merge_request import skill, writer  # noqa: E402
 
-PLAN = {"meaning": "Write it.", "same": False, "next": "merge-request", "checks": [], "cannot": "", "answer": ""}
+PLAN = {"meaning": "Write it.", "same": False, "next": "merge-request", "checks": [], "more": [], "cannot": "", "answer": ""}
 DRAFT = {"title": "feat: say hello", "background": "Nobody was greeted.", "scenario": "Saying hello",
          "given": "the program is installed", "when": "I run hello", "then": "it greets me", "and_also": "it stops"}
 
