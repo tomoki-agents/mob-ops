@@ -34,7 +34,7 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 | `docs/` | Design and tool reference |
 | `practice/` | Made-up receipts, answers, and the model test |
 | `roles/` | One strict scope per role: Navigator, Scout, Critic, Driver, Coach |
-| `skills/` | What the mob can do, one folder each: the Mac check-up and explain |
+| `skills/` | What the mob can do, one folder each: the Mac check-up and explain. Copy `template.md` for a new page |
 | `policies/` | Guardrails, the approved skills list, and how agents talk to the user |
 | `tests/` | Tests with a stand-in for the model |
 

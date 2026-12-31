@@ -199,22 +199,17 @@ Threads live on the Mac and are backed up to the NAS. They never go to GitHub.
 
 ## A skill
 
-A small folder that answers four questions:
-
-1. What can it do?
-2. What may it touch?
-3. Which tools does it use?
-4. How do we know it worked?
+A small folder with the code and one page to read. The page starts with the BLUF, then a short version that answers four questions: what it does, what it may touch, which tools it uses, and how we know it worked. It has a diagram if there are several steps.
 
 ```text
 skills/mac_checkup/
-  skill.md     the four answers
+  skill.md     the page to read before approving it
   skill.py     the code that looks, and the wording the mob needs
 ```
 
 A skill either takes readings (`look`) or opens a page (`read`). A page gets a BLUF, a short version, and a diagram if it describes steps. The model lists the steps and code draws the diagram.
 
-To add one, make its folder, then add its name to the [approved list](../policies/approved-skills.txt). A folder that is not listed never runs.
+To add one, make its folder, copy the [template](../skills/template.md) to `skill.md`, then add its name to the [approved list](../policies/approved-skills.txt). A folder that is not listed never runs.
 
 A new skill should not need changes to the mob. The homelab note and Reolink are the tests of that.
 
