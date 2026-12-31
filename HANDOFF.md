@@ -56,7 +56,7 @@ One branch and one PR per slice, straight into `main`. The scenarios are proposa
 | 7 | Done: "save it" saves a finished draft as a new file, after the safety gate and your yes | The first real change, and the smallest one |
 | 8 | Done: the Critic marks problems as serious or small, and the activity pane shows what code refused. Qwen4 waits for receipts | A test came first: Qwen4 found nothing serious that Gemma missed |
 | 9 | Done: a finished draft can still be changed in plain words, and the new version saved | Without it, "make it shorter" knew nothing about the draft |
-| 10 | Remember more of a normal chat, and suggest `/roll` when it gets full | It now knows only the last 3 requests |
+| 10 | Done: the Navigator remembers older parts of a chat when a question needs them, and offers `/roll` when the chat gets full | Code finds them by the words in the question, so it costs no model call |
 
 The full plan for the modes and roles is in [the design](docs/design.md#how-the-orchestration-works).
 
@@ -79,6 +79,7 @@ Gemma 4, 2026-12-30. Run the scripts in `practice/` to compare.
 | Serious mistakes in a draft (`draft_review_test.py`) | 20 of 20, no false alarm on 4 clean drafts |
 | Two simple questions in one message | 1 model call, about 1,400 tokens |
 | Picks the right job (`follow_up_test.py`) | 82 of 83 |
+| Questions about a long chat (`recall_test.py`) | 16 of 16. With only the last 3 requests it was 4 |
 | Normal questions (`chat_test.py`) | 21 of 21 |
 | Critic, explain, merge request checks | 8 of 8 each |
 
@@ -87,7 +88,7 @@ Gemma 4, 2026-12-30. Run the scripts in `practice/` to compare.
 | Command | What it does |
 |---|---|
 | `mob-ops rental` | Opens a tmux chat, with one pane for the workers' activity and one for the homelab's status. `--close` and `--resume` too |
-| `/roll` in a chat | Starts a fresh session from a short handoff. Offered after 10 requests |
+| `/roll` in a chat | Starts a fresh session from a short handoff. Offered when the chat gets full: 25 requests, or 12,000 characters |
 | `--ask "question"` | One quick answer |
 | `--coach` | Totals and the worst requests. Only the numbers so far |
 | `--clean-up` | Deletes what was not used in 3 days, after a yes, and keeps the numbers |

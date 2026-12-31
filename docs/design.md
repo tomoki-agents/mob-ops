@@ -32,7 +32,7 @@ DRIVER       saves a report (code, no model)
       v
 you get a short answer
       |
-      +-- after 10 requests --> "start fresh?" --go--> handoff --> rental-2 --> go or re-plan
+      +-- when it gets full --> "start fresh?" --go--> handoff --> rental-2 --> go or re-plan
 ```
 
 Every step is recorded in `threads/`. The rest of this page is the plan it is growing into.

@@ -16,6 +16,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from mob.harness import color, request, session, watch  # noqa: E402
+from mob.orchestration import handoff
 
 SCOUT = {"who": "scout", "what": "model call", "seconds": 1.5, "tokens_in": 100, "tokens_out": 20,
          "output": json.dumps({"headline": "Fine.", "lines": [{"check": "disk", "text": "Lots free."}], "missing": ""})}
@@ -171,14 +172,18 @@ class SessionTest(unittest.TestCase):
     def rolls(self):
         return [entry["text"] for entry in self.session.history() if entry["who"] == "roll"]
 
-    def test_offer_comes_after_ten_requests(self):
-        screen, _ = self.chat(*"123456789")
-        self.assertNotIn("fresh session", screen)
-        screen, _ = self.chat("10")
+    def nearly_full(self):
+        self.chat(*(str(number) for number in range(1, session.ROLL_AFTER)))
+
+    def test_offer_comes_when_the_chat_is_full(self):
+        self.nearly_full()
+        self.assertEqual(self.rolls(), [])
+        screen, _ = self.chat("25")
         self.assertEqual((screen.count("fresh session"), self.rolls()), (1, ["offered"]))
 
     def test_nothing_changes_without_go(self):
-        self.chat(*"123456789", "10")
+        self.nearly_full()
+        self.chat("25")
         self.chat("/help", "11")                 # after a resume, just keep chatting
         self.assertEqual((self.rolls(), self.notes[-1].count("Asked")), (["offered"], 3))
         self.chat("no")                          # the offer is over, so this is an ordinary message
@@ -188,8 +193,18 @@ class SessionTest(unittest.TestCase):
         self.chat("20")                          # ten more requests, so it asks again
         self.assertEqual(self.rolls(), ["offered", "offered"])
 
+    def test_long_messages_fill_a_chat_sooner(self):
+        long = "word " * 90
+        self.chat(*[long] * 13)
+        self.assertEqual(self.rolls(), [])
+        self.chat(*[long] * 2)
+        self.assertEqual(self.rolls(), ["offered"])
+        self.assertLessEqual(session.FULL + session.FULLER, handoff.ROOM)     # Offered twice before a handoff loses anything.
+        self.assertLess(session.ROLL_AFTER, handoff.MOST)
+
     def test_reply_to_the_offer_does_not_reach_the_model(self):
-        self.chat(*"123456789", "10")
+        self.nearly_full()
+        self.chat("25")
         asked = len(self.notes)
         screen, _ = self.chat("not yet")
         self.assertIn("carry on", screen)

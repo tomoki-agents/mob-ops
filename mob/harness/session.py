@@ -5,15 +5,17 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from ..domain import edit, gate, plan, size
+from ..domain import edit, gate, plan, recall, size
 from ..orchestration import job as jobs
 from ..orchestration import saving
 from ..orchestration.handoff import NOTHING
 from . import color, drafts, model, request, thread
 
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,29}")
-REMEMBERED = 3  # how many past requests the Navigator is told about
-ROLL_AFTER = 10  # requests before offering a fresh session, and before offering again
+REMEMBERED = 3  # past requests that are always in the note; older ones only if they fit the question
+# A chat is full a bit before a handoff would have to leave things out (see MOST and ROOM there).
+ROLL_AFTER, FULL = 25, 12000    # requests, or characters of them, before offering a fresh session
+ROLL_AGAIN, FULLER = 10, 4000   # and before offering again
 GO, NOT_YET = {"go", "yes", "y"}, {"no", "n", "not yet"}
 CHANGE = re.compile(r"(?:re-?plan|no)\b[\s,.:!-]*(.*)", re.IGNORECASE | re.DOTALL)
 SHOWN = 20      # how much of the old chat to print when coming back
@@ -65,9 +67,11 @@ class Session:
                 continue
         return found
 
-    def note(self):
-        """Return a short note about the chat. It stays small however long the chat gets."""
-        recent, before = format_note(self.memories()), self.handoff()
+    def note(self, question=""):
+        """Return a short note about the chat, with the older parts that fit the question. It stays small however long
+        the chat gets. The most recent request is always the last line."""
+        past = recall.find(question, recall.older(self.history(), REMEMBERED))
+        recent, before = "\n".join(past + [format_note(self.memories())]), self.handoff()
         return f"{before}\nRecent requests:\n{recent}" if before else recent
 
     def memories(self):
@@ -78,11 +82,16 @@ class Session:
         return self.handoff_file.read_text(encoding="utf-8") if self.handoff_file.exists() else ""
 
     def time_to_roll(self):
-        """True once enough requests have passed since the start, or since the last offer."""
-        count = 0
+        """True once the chat is getting full, and again when it has grown a good bit since the last offer."""
+        count, size, most, room = 0, 0, ROLL_AFTER, FULL
         for entry in self.history():
-            count = 0 if entry["who"] == "roll" else count + (entry["who"] == "thread")
-        return count >= ROLL_AFTER
+            if entry["who"] == "roll":
+                count, size, most, room = 0, 0, ROLL_AGAIN, FULLER
+            elif entry["who"] == "thread":
+                count += 1
+            elif entry["who"] in ("you", "memory"):
+                size += len(entry["text"][:500])
+        return count >= most or size >= room
 
     def waiting(self):
         """What the chat is waiting for, even after a close and resume: an offer, a plan check, or nothing."""
@@ -207,8 +216,8 @@ def tell(session, message):
 
 def offer(session):
     """Ask about starting fresh. Nothing changes unless the user says go."""
-    tell(session, f"We've covered a lot here, and I only remember the last {REMEMBERED} requests.\n"
-                  "Type /roll to start a fresh session, or just keep chatting.")
+    tell(session, "This chat is getting full, so I may start to miss older parts.\n"
+                  "Type /roll to start a fresh session with a short handoff, or just keep chatting.")
     session.add("roll", "offered")
 
 
@@ -410,7 +419,7 @@ def reply_to_offer(session, reply, move):
 
 
 def answer(session, question, said=None):
-    note, job = session.note(), None
+    note, job = session.note(question), None
     session.add("you", said or question)
     try:
         message, mob = request.run(session.home, question, progress, lambda number: session.add("thread", number), note)
