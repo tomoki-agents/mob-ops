@@ -1,11 +1,17 @@
 """For the Navigator's own replies: it answers from what the model learned in training. Nothing can check that,
 so code always says so."""
+import re
 from datetime import datetime
 
 ANSWER = {"type": "string", "maxLength": 2000}
 FORM = {"type": "object", "additionalProperties": False, "required": ["next", "answer"], "properties": {
     "next": {"type": "string", "enum": ["answer", "cannot"]}, "answer": ANSWER}}
 NOT_CHECKED = "(From memory, not checked.)"
+NOTHING_DONE = "(To be clear: nothing was done. I can only look, not change or send anything.)"
+ACTIONS = "deleted|removed|erased|moved|renamed|sent|emailed|installed|restarted|updated|scheduled|saved|changed|cleaned|" \
+          "backed up|checked your|looked at your"
+CLAIM = re.compile(rf"\bI(?:['\u2019]ve| have)?(?: just| already| now| successfully)? (?:{ACTIONS})\b"
+                   rf"|\byour [\w ]{{1,40}} (?:has|have) been (?:{ACTIONS})\b", re.IGNORECASE)
 REMEMBERED = 300    # characters of the answer kept for follow-ups
 
 STYLE = """For "cannot", one or two short, friendly sentences on what you can't do and,
@@ -42,6 +48,11 @@ def given(before, request, now=None):
 def clean(text):
     """Drop control characters, so the answer can't move the cursor or hide text."""
     return "".join(letter if letter.isprintable() or letter == "\n" else " " for letter in text).strip()
+
+
+def claims_an_action(text):
+    """In its own replies the Navigator has no tools, so "I deleted it" is never true."""
+    return bool(CLAIM.search(text))
 
 
 def short(text):
