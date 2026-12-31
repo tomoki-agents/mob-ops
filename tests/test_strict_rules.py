@@ -28,37 +28,86 @@ NETWORK = {"mob/harness/model.py"}
 PROGRAMS = {"/usr/sbin/sysctl", "/usr/bin/memory_pressure"}
 GIT = {"log", "diff"}
 
-RUN = {"run", "Popen", "call", "check_call", "check_output"}
-WRITE = {"write_text", "write_bytes", "touch", "mkdir", "makedirs", "symlink_to", "chmod", "copy", "copy2", "copyfile",
-         "copytree", "move", "rename"}
-DELETE = {"unlink", "rmtree", "rmdir", "remove", "removedirs"}
-CONNECT = {"urlopen", "urlretrieve", "create_connection", "HTTPConnection", "HTTPSConnection"}
-NEVER = {"eval", "exec", "system", "popen", "__import__", "compile_command"}
+# Python's own modules that can't do any of this by themselves.
+HARMLESS = {"argparse", "collections", "contextlib", "datetime", "fcntl", "fnmatch", "functools", "hashlib", "json", "pathlib",
+            "re", "signal", "threading", "time", "typing"}
+# Powerful modules: the harmless parts we use. Any other part is refused, so a new one must be added here on purpose.
+PARTS = {"os": {"environ", "fsync", "path", "walk"}, "shutil": {"disk_usage", "get_terminal_size", "which"},
+         "subprocess": {"CalledProcessError", "DEVNULL", "SubprocessError", "TimeoutExpired"},
+         "sys": {"argv", "executable", "exit", "path", "stderr", "stdout"}}
+# And the parts that count as a power, for the files listed above.
+POWERS = {("subprocess", "run"): "runs", ("subprocess", "Popen"): "runs", ("shutil", "rmtree"): "deletes"}
+LOADS = {"mob/harness/approved.py"}     # Loads the approved skills by name.
+
+# On anything else, such as a path, the name of the method gives it away.
+WRITE = {"write_text", "write_bytes", "touch", "mkdir", "symlink_to", "hardlink_to", "link_to", "chmod", "lchmod", "rename",
+         "truncate", "move"}
+DELETE = {"unlink", "rmtree", "rmdir", "remove"}
+NEVER = {"eval", "exec", "compile", "globals", "locals", "vars", "__import__", "__builtins__", "__dict__"}
+
+
+def constant(node):
+    return node.value if isinstance(node, ast.Constant) else None
+
+
+def only_reads(call, method):
+    """True if this open() can only read. A mode that is not written out could be anything."""
+    place = 0 if method else 1      # path.open(mode), but open(path, mode)
+    if any(key.arg is None for key in call.keywords) or any(isinstance(arg, ast.Starred) for arg in call.args):
+        return False
+    modes = call.args[place:place + 1] + [key.value for key in call.keywords if key.arg == "mode"]
+    return all(isinstance(constant(mode), str) and not set("wax+") & set(constant(mode)) for mode in modes)
+
+
+def from_module(module, part):
+    """The power of one part of a Python module."""
+    if module in PARTS:
+        return set() if part in PARTS[module] else {POWERS.get((module, part), "never")}
+    return {"urllib": {"network"}, "importlib": {"loads"}}.get(module, set() if module in HARMLESS | {"mob"} else {"never"})
 
 
 def powers(code):
-    """What this code can do, read from its structure without running it."""
-    found = set()
-    for node in ast.walk(ast.parse(code)):
-        if not isinstance(node, ast.Call):
+    """What this code can do, read from its structure without running it. It catches mistakes, not someone who hides on purpose."""
+    tree, found, modules = ast.parse(code), set(), {}
+    parent = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                module = alias.name.split(".")[0]
+                modules[alias.asname or module] = module
+                if module not in PARTS:     # For those, it depends on the part.
+                    found |= from_module(module, "")
+        elif isinstance(node, ast.ImportFrom) and not node.level:
+            for alias in node.names:
+                found |= from_module(node.module.split(".")[0], alias.name)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            if any(key.arg == "shell" for key in node.keywords):
+                found.add("never")
+            if getattr(node.func, "id", "") == "getattr" and len(node.args) > 1 and constant(node.args[1]) in WRITE | DELETE | {"open"}:
+                found.add("never")
+        if not isinstance(node, (ast.Name, ast.Attribute)):
             continue
-        name = getattr(node.func, "attr", getattr(node.func, "id", ""))
-        owner = getattr(getattr(node.func, "value", None), "id", "")
-        if owner == "subprocess" and name in RUN:
-            found.add("runs")
-        if name in WRITE and owner not in ("watch", "tmux"):
-            found.add("writes")
-        if name in DELETE:
-            found.add("deletes")
-        if name in CONNECT:
-            found.add("network")
-        if name in NEVER or any(key.arg == "shell" for key in node.keywords):
+        name, method = (node.attr, True) if isinstance(node, ast.Attribute) else (node.id, False)
+        call = parent[node] if isinstance(parent[node], ast.Call) and parent[node].func is node else None
+        module = modules.get(getattr(node.value, "id", "")) if method else None
+        if module in PARTS:
+            found |= from_module(module, name)
+        elif not method and modules.get(name) in PARTS and not isinstance(parent[node], ast.Attribute):
+            found.add("never")      # The whole module is handed on, so nobody can tell which part is used.
+        elif method and name in PARTS:
+            found.add("never")      # Borrowed from another file, such as session.subprocess.
+        elif name in NEVER and not (method and name == "compile"):      # re.compile is fine.
             found.add("never")
-        if name == "open":
-            modes = [arg.value for arg in node.args[1:2] + [key.value for key in node.keywords if key.arg == "mode"]
-                     if isinstance(arg, ast.Constant)]
-            if any(set("wax+") & set(str(mode)) for mode in modes):
-                found.add("writes")
+        elif name == "open" and not (call and only_reads(call, method)):
+            found.add("writes")
+        elif method and name == "replace" and not (call and (len(call.args) == 2 or not call.args and "target" not in
+                                                             {key.arg for key in call.keywords})):
+            found.add("writes")     # Text needs two arguments here. A path needs one, and overwrites a file.
+        elif method and name in WRITE and getattr(node.value, "id", "") != "watch":     # watch.move is about windows.
+            found.add("writes")
+        elif method and name in DELETE:
+            found.add("deletes")
     return found
 
 
@@ -70,18 +119,39 @@ def files():
 class PowersTest(unittest.TestCase):
     def test_only_the_listed_files_can_run_write_delete_or_connect(self):
         can = {name: powers(code) for name, code in files().items()}
-        for power, allowed in (("runs", RUNS), ("writes", WRITES), ("deletes", DELETES), ("network", NETWORK), ("never", set())):
+        for power, allowed in (("runs", RUNS), ("writes", WRITES), ("deletes", DELETES), ("network", NETWORK), ("loads", LOADS),
+                               ("never", set())):
             with self.subTest(power=power):
                 self.assertEqual({name for name, found in can.items() if power in found}, allowed)
 
     def test_the_scan_sees_each_power(self):
-        for code, power in (("subprocess.run(['ls'])", "runs"), ("open('a', 'w')", "writes"), ("open('a', mode='a')", "writes"),
-                            ("path.write_text('x')", "writes"), ("shutil.rmtree(x)", "deletes"), ("path.unlink()", "deletes"),
-                            ("urllib.request.urlopen(x)", "network"), ("os.system('rm -rf /')", "never"),
-                            ("subprocess.run('rm -rf /', shell=True)", "never"), ("eval(answer)", "never")):
+        for code, power in (("import subprocess\nsubprocess.run(['ls'])", "runs"), ("import subprocess as sp\nsp.run(['ls'])", "runs"),
+                            ("from subprocess import run\nrun(['ls'])", "runs"), ("import subprocess\ngo = subprocess.Popen", "runs"),
+                            ("open('a', 'w')", "writes"), ("open('a', mode='a')", "writes"), ("open('a', mode)", "writes"),
+                            ("open('a', **how)", "writes"), ("Path('a').open('w')", "writes"), ("Path('a').open(mode='r+')", "writes"),
+                            ("make = open", "writes"), ("path.write_text('x')", "writes"), ("save = path.write_text", "writes"),
+                            ("path.replace('b')", "writes"), ("path.replace(target='b')", "writes"), ("path.rename('b')", "writes"),
+                            ("import shutil\nshutil.rmtree(x)", "deletes"), ("from shutil import rmtree", "deletes"),
+                            ("path.unlink()", "deletes"), ("import urllib.request\nurllib.request.urlopen(x)", "network"),
+                            ("import importlib\nimportlib.import_module('os')", "loads")):
             with self.subTest(code=code):
                 self.assertIn(power, powers(code))
-        self.assertEqual(powers("open('a')\nPath('a').read_text()"), set())
+
+    def test_what_nobody_may_use_is_refused(self):
+        for code in ("import os\nos.system('ls')", "import os\nos.open('a', 1)", "import os\nos.replace('a', 'b')",
+                     "import os\nos.truncate('a', 0)", "import os\nos.execv('ls', [])", "from os import replace", "from os import *",
+                     "import os as o\no.remove('a')", "import os\ngetattr(os, 'rem' + 'ove')('a')", "import shutil\nshutil.copy('a', 'b')",
+                     "import subprocess\nsubprocess.run('ls', shell=True)", "import subprocess\nsubprocess.getoutput('ls')",
+                     "from . import session\nsession.subprocess.run(['ls'])", "getattr(path, 'write_text')('x')", "import socket",
+                     "import http.client", "import tempfile", "import sqlite3", "import io", "eval(answer)", "__import__('os')"):
+            with self.subTest(code=code):
+                self.assertIn("never", powers(code))
+
+    def test_reading_is_not_a_power(self):
+        for code in ("open('a')", "open('a', 'rb')", "path.open()", "path.open('r')", "path.read_text()", "text.replace('a', 'b')",
+                     "day.replace(tzinfo=None)", "import os\nos.walk('a')", "import re\nre.compile('a')", "import shutil\nshutil.which('a')"):
+            with self.subTest(code=code):
+                self.assertEqual(powers(code), set())
 
     def test_the_model_stays_on_this_mac(self):
         code = files()["mob/harness/model.py"]
