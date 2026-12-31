@@ -9,6 +9,7 @@ from unittest import mock
 
 from mob.domain import draft, plan
 from mob.harness import request, session, thread
+from mob.orchestration import job as jobs
 from skills.files import skill as files
 from skills.mac_checkup import skill as checkup
 
@@ -207,6 +208,27 @@ class JobTest(unittest.TestCase):
                 found, = self.session.job()["found"]
                 self.assertIn("874 GB free of 995 GB", found)
                 self.assertNotIn("MY-GUESS", found)      # What comes from memory is not a finding.
+
+    def test_a_look_keeps_everything_even_if_the_writing_is_planned_later(self):
+        only = {**PLAN, "slices": [LOOK]}
+        page = {"meaning": "What is mob-ops?", "next": "explain", "checks": ["overview"]}
+        search = {"meaning": "Which files mention cats?", "next": "files", "checks": ["find"]}
+        said = {"covered": True, "bluf": "It is a home agent, says the Scout.", "points": ["It runs on a Mac.", "It is private."], "steps": []}
+        agreed = {"verdicts": [{"line": line, "supported": True, "reason": ""} for line in (1, 2, 3)]}
+        hits = [{"file": name, "score": 10, "line": 0, "text": ""} for name in ("homelab/cats.md", "homelab/cats2.md")]
+        for more, answers, kept in ((page, [said, agreed], "From overview:\n# mob-ops"), (search, [], "homelab/cats.md")):
+            with self.subTest(more["next"]), mock.patch.object(files, "search", return_value=(["cats"], hits, False)):
+                self.session.create()
+                self.session.save_job(None)
+                self.chat([BIG], only)
+                job, script = self.session.job(), [{**ROUTE, "more": [more]}, *answers]
+                record = thread.Thread(self.home / "threads", self.home / "reports")
+                text, _ = jobs.work(request.mob(record, lambda prompt, form: (json.dumps(script.pop(0)), 1, 1)), job)
+                self.assertEqual("says the Scout" in text, more is page)      # The user still gets the summary.
+                found, = job["found"]
+                self.assertIn("874 GB free of 995 GB", found)
+                self.assertIn(kept, found)
+                self.assertNotIn("says the Scout", found)
 
     def test_text_from_a_file_stays_out_of_the_chat_note(self):
         self.chat([BIG, "go"], PLAN, ROUTE)
