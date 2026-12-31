@@ -73,8 +73,10 @@ def look(mob, job, item):
     """The Scout looks, the same way as for a question in the chat. Only what a tool showed counts as found."""
     writing = any(later["owner"] == plan.DRIVER for later in job["slices"][job["step"] + 1:])
     text, result = mob.look_up(item["ask"].strip() or item["does"], writing)
-    if result not in ("answered", "no recipe", "stopped") and not mob.nothing:
-        job["found"].append(mob.source or text)
+    if mob.source:      # What a tool showed counts, also if another part came from memory, or a search found nothing.
+        job["found"].append(mob.source)
+    elif result not in ("answered", "no recipe", "stopped") and not mob.nothing:
+        job["found"].append(text)
     return text, result
 
 
