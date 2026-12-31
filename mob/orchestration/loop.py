@@ -26,7 +26,7 @@ class Mob:
         self.thread, self.model, self.role, self.skills, self.show = thread, ask, role, skills, show
         self.calls, self.tokens, self.seen = 0, 0, set()
         self.passing = False    # True in a plan with a draft still to come: text goes to the Driver, not into a summary
-        self.source = ""        # that text, or the readings: what a plan keeps as found
+        self.source = ""        # what the tools showed: readings, file text, or file names. A plan keeps this as found
         self.nothing = False    # True if a search found no file at all
         self.looked = ""        # which files a search found, for the chat note
         self.job = None         # the plan, if the request turned out to be a big job
@@ -195,10 +195,14 @@ class Mob:
         fits = room.answer(said, request, self.asked, facts, skill)
         # A plan keeps the readings, not the Scout's words, so the Critic can judge for itself. They are short, so they go first.
         lines = [f"- {skill.LABELS[check]}: {fact['reading']} [status: {fact['status']}]" for check, fact in facts.items()]
-        self.source = "\n".join([f"Readings from {skill.SOURCE}:", *lines, *([fits] if fits else [])]) + \
-            (f"\n\n{self.source}" if self.source else "")
+        before, self.source = self.source, "\n".join([f"Readings from {skill.SOURCE}:", *lines, *([fits] if fits else [])])
+        self.keep(before)
         lines, _, result, extra = self.explain_readings(skill, request, facts, only_facts(said, request), fits)
         return lines, result, extra, in_short(facts)
+
+    def keep(self, *texts):
+        """Add what a tool showed, for a plan. Never the Scout's words."""
+        self.source = "\n\n".join(filter(None, [self.source, *texts]))
 
     def answer_after_all(self, request, given):
         """A helper had nothing for this request, so the Navigator is asked again, now without helpers."""
@@ -260,7 +264,10 @@ class Mob:
         if page:
             lines, decision, result, extra = page
             return [*lines, "", f"From: {name}"], decision, result, extra
-        return [chat.clean(line) for line in found.show(wanted, files, stopped)], "Code did the finding.", "checked", ""
+        lines = [chat.clean(line) for line in found.show(wanted, files, stopped)]
+        if files:
+            self.keep("\n".join(lines))
+        return lines, "Code did the finding.", "checked", ""
 
     def explain_page(self, skill, recipe, name, read, request):
         """The same, for a skill that opens a page instead of taking readings. It may bring its own writer.
@@ -278,6 +285,7 @@ class Mob:
         source = f"Source: {name}"
         if draft and not writer.covers(draft):
             return None
+        self.keep(f"From {name}:\n{page[:drafts.FOUND]}")
         if draft:
             return writer.show(draft, page), "The Critic and the code checks agree with the draft.", "checked", \
                 f"{writer.extra(draft)}\n\n{source}".strip()
@@ -295,7 +303,8 @@ class Mob:
                 self.thread.log("scout", "tool", tool="read", page=name, problem=str(exc))
             else:
                 self.thread.log("scout", "tool", tool="read", page=name)
-        self.source, self.nothing = "\n\n".join(filter(None, [self.source, *texts])), not texts
+        self.keep(*texts)
+        self.nothing = not texts
         self.looked = f"Read: {', '.join(names)}."
         lines = ["I read this, and the Driver gets its text:", ""] + [f"- {name}" for name in names] if texts else \
             ["I found something, but couldn't read it."]
