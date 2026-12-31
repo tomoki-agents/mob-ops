@@ -1,25 +1,19 @@
 # Driver
 
-**Job:** carry out the approved plan exactly. The only agent that can change files.
+**Job:** make one approved change, exactly as planned. The only one that can change files. Plain code, no model.
 
-**Gets:** the approved facts, the source, and the exact destination
-**Returns:** what was done, proof that the copy matches, and a `say` line
-
-## Does
-
-1. Check that the plan is approved for its lane. The Careful lane needs the user's yes.
-2. Run the approved tool. This is plain code and rarely needs the model.
-3. Confirm that the copy is identical, then record it.
+**Gets:** a plan that passed the safety gate and has the user's yes
+**Returns:** what was done, and proof that it worked
 
 ## Never
 
-- Works outside the allowed NAS folder
-- Changes the plan, picks a destination, or adds a step
+- Acts without a yes, or changes the plan
+- Works outside the approved folder
 - Edits or deletes an original, or overwrites a file
 - Talks to the user
 
-**Stops when:** the plan is unclear, something is already there, or a check fails. It reports back and does not improvise.
+**Stops when:** the plan is unclear, something is already there, or a check fails. It does not improvise.
 
-**Today** it only saves reports in `reports/`. The NAS tools are not built yet.
+**Today** it only saves reports in `reports/`, which needs no yes. The safety gate and other changes are not built yet.
 
 Follows [guardrails](../policies/guardrails.md) and [how we talk to the user](../policies/talking-to-you.md).
