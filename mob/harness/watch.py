@@ -150,7 +150,7 @@ def feed(step):
     """The activity lines for one step: who did it, then what. Ends each request with one line of totals."""
     who, lines = step["who"], []
     if step["what"] == "finished":
-        good = "ok" if step["result"] in ("checked", "answered", "no recipe") else \
+        good = "ok" if step["result"] in ("checked", "answered", "no recipe", "needs a plan") else \
             "watch" if step["result"] == "stopped by user" else "problem"
         spent = [f"{step['tokens']:,} tokens", f"{step['calls']} call{'' if step['calls'] == 1 else 's'}"]
         spent += [f"{step['seconds']}s"] if "seconds" in step else []

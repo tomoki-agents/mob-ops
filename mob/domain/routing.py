@@ -9,7 +9,7 @@ WHY = re.compile(r"\s*(?:why|how come|what's making|what is making)\b", re.IGNOR
 NO_CAUSE = "I can't tell the cause yet, only how things are now."
 WIDER = re.compile(r"\b(?:everything|all of|both|the first)\b", re.IGNORECASE)    # more than the last look
 HELPER = re.compile(r"\bhelpers?\b|\bmyself\b|\bhand (?:you|it|this) over\b", re.IGNORECASE)
-MOST_PARTS = 3      # helpers for one message; a bigger job needs a plan first
+MOST_PARTS = 3      # parts of one message; the form allows one more, so code can see that a job is too big
 ITSELF = "answer"   # a part that the Navigator answers by itself
 BEFORE = "The conversation so far:"
 
@@ -32,7 +32,7 @@ def navigator_form(skills):
         same={"type": "boolean"},
         next={"type": "string", "enum": ["answer", "cannot", *skills]},
         checks=checks,
-        more={"type": "array", "maxItems": MOST_PARTS - 1, "items": form(
+        more={"type": "array", "maxItems": MOST_PARTS, "items": form(
             meaning=SHORT, next={"type": "string", "enum": [ITSELF, *skills]}, checks=checks)},
         cannot=SHORT,
         answer=chat.ANSWER)
@@ -95,7 +95,7 @@ def others(skills, plan):
     for item in plan["more"]:
         checks, question = chosen(skills, item), item["meaning"].strip()
         needed = checks or (item["next"] == ITSELF and plan["next"] in skills)
-        if needed and question and (item["next"], checks) not in [(name, before) for name, before, _ in found]:
+        if needed and question and (item["next"], checks, question) not in found:
             found.append((item["next"], checks, question))
     return found
 

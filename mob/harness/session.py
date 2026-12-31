@@ -5,6 +5,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from ..domain import size
 from ..orchestration.handoff import NOTHING
 from . import color, model, request, thread
 
@@ -14,7 +15,7 @@ ROLL_AFTER = 10  # requests before offering a fresh session, and before offering
 GO, NOT_YET = {"go", "yes", "y"}, {"no", "n", "not yet"}
 CHANGE = re.compile(r"(?:re-?plan|no)\b[\s,.:!-]*(.*)", re.IGNORECASE | re.DOTALL)
 SHOWN = 20      # how much of the old chat to print when coming back
-HELP = "/roll   start a fresh session, this one is saved\n/leave  step away, it keeps running\n/close  shut this session, the chat is saved\n/help   show this"
+HELP = "/plan   put this before a request to plan it first\n/roll   start a fresh session, this one is saved\n/leave  step away, it keeps running\n/close  shut this session, the chat is saved\n/help   show this"
 
 
 def command():
@@ -85,7 +86,7 @@ class Session:
         """What the chat is waiting for, even after a close and resume: an offer, a plan check, or nothing."""
         history = self.history()
         last = history[-1] if history else {"who": ""}
-        return (last["who"], last["text"]) if last["who"] in ("roll", "plan") else None
+        return (last["who"], last["text"]) if last["who"] in ("roll", "plan", "big") else None
 
     def offer_is_open(self):
         return self.waiting() == ("roll", "offered")
@@ -146,6 +147,10 @@ def chat(session, leave, close, move):
                 roll(session, question, move)
             else:  # Only shown, not saved, so a plan that is waiting for a reply keeps waiting.
                 say("mob", "There's nothing to hand over yet. Ask me something first.")
+        elif question.startswith("/plan ") and question[6:].strip():
+            answer(session, question)
+        elif question == "/plan":
+            say("mob", "Put your request after it, such as: /plan tidy my homelab notes")
         elif question.startswith("/"):
             print(HELP + "\n")
         elif len(question) > 2000:
@@ -233,12 +238,16 @@ def reply_to_offer(session, reply, move):
 
 
 def answer(session, question, said=None):
-    note = session.note()
+    waiting = session.waiting()
+    if waiting and waiting[0] == "big" and size.wished(question) == ("", "answer"):
+        question, said = f"just answer: {waiting[1]}", question     # It means the request that was just called big.
+    note, big = session.note(), None
     session.add("you", said or question)
     try:
         message, mob = request.run(session.home, question, progress, lambda number: session.add("thread", number), note)
         if mob.memory:
             session.add("memory", mob.memory)
+        big = mob.big and question
     except KeyboardInterrupt:
         message = "Stopped. Nothing was changed."
         print()
@@ -246,3 +255,5 @@ def answer(session, question, said=None):
         message = str(exc)
     print()
     tell(session, message)
+    if big:
+        session.add("big", size.wished(big)[0])

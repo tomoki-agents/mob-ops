@@ -18,7 +18,8 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 - **Not built:** `--roll` (the same as `/roll`, from outside the chat), Coach suggestions, the chat page, and any NAS or camera access.
 - **Tested:** two local models on made-up receipts. See the [results](practice/README.md).
 - **Removed:** the receipt filing code from before the rework. It is in git history, up to commit `19a0f65`.
-- **Next:** code decides if a job is big, so it gets a game plan first. See the [roadmap](HANDOFF.md#roadmap).
+- **Big jobs:** code spots them from the user's words, says why, and stops. `/plan` makes anything big, and "just answer" skips it, but never for a change or something critical.
+- **Next:** the game plan, in slices. See the [roadmap](HANDOFF.md#roadmap).
 
 **Hardware:** Mac Studio, M4 Max, 64GB. The phone will connect over Tailscale.
 

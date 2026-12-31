@@ -207,8 +207,8 @@ class MobTest(unittest.TestCase):
         message = self.run_mob(itself("I can't say.", "cannot"), good, verdicts(True, True, True, True), request="why is my Mac slow?")
         self.assertTrue(message.startswith("All is well."))
         self.assertTrue(message.endswith(routing.NO_CAUSE))
-        message = self.run_mob(itself("I can't restart it.", "cannot"), request="restart my Mac")
-        self.assertEqual(message, "I can't restart it.")
+        message = self.run_mob(itself("I can't order it.", "cannot"), request="order a new Mac")
+        self.assertEqual(message, "I can't order it.")
 
     def test_two_parts_give_one_answer(self):
         disk = {"meaning": "How is my disk?", "next": "mac-checkup", "checks": ["disk"]}
@@ -274,6 +274,31 @@ class MobTest(unittest.TestCase):
         self.assertIn(chat.LAYOUT, chat.given("", "Explain DNS"))
         self.assertNotIn(chat.LAYOUT, chat.given("", "what is DNS?"))
 
+    def test_a_big_job_stops_before_any_work(self):
+        message = self.run_mob(request="write me a full backup plan")      # No scripted answers: no model is called.
+        self.assertTrue(message.startswith("This is a big job: it writes something long, and it touches backups."))
+        self.assertEqual((self.mob.calls, self.result()), (0, "needs a plan"))
+        self.assertNotIn("just answer", message)
+        self.assertFalse((self.home / "reports").exists())
+        self.assertIn("needs a plan first", self.mob.memory)
+
+        self.assertIn("say: just answer", self.run_mob(request="write an essay about cats"))
+        self.assertTrue(self.run_mob(itself("Cats sleep a lot."), request="write an essay about cats, just answer").startswith("Cats"))
+        self.assertIn("You asked for a plan first.", self.run_mob(request="/plan what is RAID?"))
+
+    def test_a_job_can_turn_out_to_be_big(self):
+        spelled_out = {**itself("Sure."), "meaning": "Write a guide to backups."}
+        message = self.run_mob(spelled_out, request="yes, do that", note="- Most recent: Asked: about guides Answer: Shall I?")
+        self.assertIn("it touches backups", message)
+        item = {"meaning": "What is RAID?", "next": "answer", "checks": []}
+        parts = [{**item, "meaning": f"Question {number}?"} for number in range(3)]
+        self.assertIn("it has 4 separate parts", self.run_mob({**PLAN, "more": parts}, request="four things"))
+
+    def test_two_questions_for_one_helper_both_count(self):
+        item = {"meaning": "What is RAID?", "next": "answer", "checks": []}
+        plan = {**PLAN, "more": [item, {**item, "meaning": "What is DNS?"}, item]}
+        self.assertEqual([part[2] for part in routing.others({"mac-checkup": checkup}, plan)], ["What is RAID?", "What is DNS?"])
+
     def test_checks_named_in_the_question_are_not_forgotten(self):
         skills = {"mac-checkup": checkup}
         plan = {**PLAN, "meaning": "Check the disk, memory, and uptime.", "checks": ["uptime"]}
@@ -295,7 +320,7 @@ class MobTest(unittest.TestCase):
         self.assertEqual(more, [("mac-checkup", ["memory"], "And memory?")])
         self.assertEqual(routing.joined(skills, [("mac-checkup", ["disk"], "Disk?"), *more]),
                          [("mac-checkup", ["disk", "memory"], "Disk? And memory?")])
-        self.assertIn("outside its job", self.run_mob({**PLAN, "more": [item] * routing.MOST_PARTS}))
+        self.assertIn("outside its job", self.run_mob({**PLAN, "more": [item] * (routing.MOST_PARTS + 1)}))
 
     def test_part_it_cannot_do_is_said(self):
         message = self.run_mob({**PLAN, "cannot": "I can't delete files yet."}, GOOD, verdicts(True, True))
