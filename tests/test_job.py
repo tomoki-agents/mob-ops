@@ -172,6 +172,28 @@ class JobTest(unittest.TestCase):
         self.assertNotIn("# mob-ops", self.session.note())
         self.assertNotIn("# mob-ops", screen)
 
+    def test_the_critic_gets_the_readings_not_the_scouts_words(self):
+        look = {**LOOK, "ask": "why is my disk like this?"}
+        route = {**ROUTE, "meaning": "Why is my disk like this?"}
+        said = {"headline": "Plenty of room, says the Scout.", "lines": [{"check": "disk", "text": "The disk has 874 GB free."}], "missing": ""}
+        agreed = {"verdicts": [{"line": line, "supported": True, "reason": ""} for line in (1, 2)]}
+        screen = self.chat([BIG, "go", "go", "go"], {**PLAN, "slices": [look, WRITE, CHECK]}, route, said, agreed, TEXT, {"problems": []})
+        self.assertIn("Plenty of room, says the Scout.", screen)      # The user still gets the summary.
+        for prompt in self.prompts[-2:]:                              # The Driver, then the Critic.
+            self.assertIn("874 GB free of 995 GB (88% free) [status: ok]", prompt)
+            self.assertNotIn("says the Scout", prompt)
+
+    def test_readings_and_file_text_are_both_kept(self):
+        for first, second in ((("mac-checkup", "disk"), ("explain", "overview")), (("explain", "overview"), ("mac-checkup", "disk"))):
+            with self.subTest(first=first[0]):
+                self.session.create()
+                self.session.save_job(None)
+                more = [{"meaning": "What about the other one?", "next": second[0], "checks": [second[1]]}]
+                self.chat([BIG, "go"], PLAN, {**ROUTE, "next": first[0], "checks": [first[1]], "more": more})
+                found = self.session.job()["found"][0]
+                self.assertIn("874 GB free of 995 GB", found)
+                self.assertIn("From overview:", found)
+
     def test_text_from_a_file_stays_out_of_the_chat_note(self):
         self.chat([BIG, "go"], PLAN, ROUTE)
         self.assertNotIn("874", self.session.note())
