@@ -87,7 +87,7 @@ You <-> Navigator
 - **The mode can go up, never down.**
 - **You agree twice:** to the plan before work starts, and to the exact change before it is made.
 - **A plan has at most 5 slices.** Each has an owner and a way to tell it is done. You say "go" for each one, and can change the rest in between. Code adds a review after the last draft.
-- **The Driver gets the text itself.** In a plan, code reads the page or file and passes it on. A summary in between lost too much.
+- **The Driver gets the text itself.** In a plan, code reads the page or file and passes it on. A summary in between lost too much. The same goes for readings, so the Critic never judges by the Scout's words.
 - **Two rounds at most** between the Driver and the Critic. Then the Navigator asks you.
 - **Serious or small.** The Critic marks every problem. Only serious ones send a draft back or come first: something false, or a step that could lose data, let a stranger in, or lock you out. Small ones are listed as optional.
 - **Qwen4 waits for receipts.** On 24 practice drafts it found nothing serious that Gemma missed, so a second reviewer was not worth the wait there. On receipts the two did make different mistakes.
