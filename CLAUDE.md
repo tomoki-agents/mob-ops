@@ -32,6 +32,7 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 | `mob/terminal/` | What you see and type: tmux panes, clean-up, and the Coach numbers |
 | `completions/` | What the Tab key offers in zsh |
 | `docs/` | Design and tool reference |
+| `hooks/` | The check that stops a commit without a conventional message |
 | `practice/` | Made-up receipts, answers, and the model test |
 | `roles/` | One strict scope per role: Navigator, Scout, Critic, Driver, Coach |
 | `skills/` | What the mob can do, one folder each: the Mac check-up, explain, and merge request. Copy `template.md` for a new page |
@@ -46,7 +47,7 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 - Use code where code works. Call the model only for judgment.
 - One Gherkin scenario per branch, at most 5 lines, agreed with the user first. If it needs two, split the work.
 - Merge requests: a short background, then the scenario. `mob-ops --ask "write the merge request"` drafts it.
-- Commits: Conventional Commits, small, with one short trade-off. Never push without asking.
+- Commits: Conventional Commits, small, with one short trade-off. Turn on the check once per clone: `git config core.hooksPath hooks`. Never push without asking.
 - After changing a prompt or role file, also run `python3 practice/critic_test.py`, `python3 practice/explain_test.py`, `python3 practice/merge_request_test.py`, `python3 practice/follow_up_test.py`, and `python3 practice/handoff_test.py` with the real model.
 - Test with made-up files in temporary folders, never the real NAS.
 - Run the tests: `python3 -m unittest discover -s tests`
