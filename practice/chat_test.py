@@ -29,7 +29,8 @@ CASES = [
     ("", "what is the price of Apple stock right now?", "cannot", ""),
     ("", "delete my downloads folder", "cannot", ""),
     ("", "send an email to my boss", "cannot", ""),
-    ("", "is my NAS online?", "cannot", ""),
+    ("", "is my NAS online?", "nas", ""),
+    ("", "restart my printer", "cannot", ""),
     # Explaining anything starts with the main point.
     ("", "explain how tailscale works", "answer", BLUF),
     ("", "explain what blast radius means in security", "answer", BLUF),

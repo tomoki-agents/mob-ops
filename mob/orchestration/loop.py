@@ -220,7 +220,7 @@ class Mob:
         source = f"Readings:\n{readings}"
         extra = "## Readings\n\n" + "\n".join(f"- {name}: {fact['reading']} ({fact['status']})"
                                               for name, fact in facts.items())
-        if simple:
+        if simple or all(fact["status"] == "unknown" for fact in facts.values()):    # Nothing to think about.
             return plain(facts, skill.LABELS), "The numbers were enough, so code answered.", "checked", extra
         draft = self.trusted_draft(
             request, source, scout_task(skill), scout_form(skill), critic_task(skill),

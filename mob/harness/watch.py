@@ -234,10 +234,19 @@ def activity(session, folder):
             print(f"{color.paint(f'{who:<10}', color.AGENTS.get(who), bold=True)}{color.paint(clean(text), shade)}", flush=True)
 
 
-def readings(skills):
-    """(label, reading, status) from every approved skill that takes readings. Plain code, no model."""
-    return [(skill.LABELS[name], fact["reading"], fact["status"])
-            for skill in skills.values() if hasattr(skill, "look") for name, fact in skill.look().items()]
+def readings(skills, kept={}):
+    """(label, reading, status) from every approved skill that takes readings. Plain code, no model.
+    A skill with EVERY is looked at only that often, and its last reading is shown in between."""
+    found = []
+    for title, skill in skills.items():
+        if not hasattr(skill, "look"):
+            continue
+        when, facts = kept.get(title, (None, None))
+        if facts is None or time.monotonic() - when >= getattr(skill, "EVERY", 0):
+            facts = skill.look()
+            kept[title] = time.monotonic(), facts
+        found += [(skill.LABELS[name], fact["reading"], fact["status"]) for name, fact in facts.items()]
+    return found
 
 
 def used(session, folder):

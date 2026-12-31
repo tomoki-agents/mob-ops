@@ -25,7 +25,9 @@ def plain(facts, labels):
     """The answer in fixed words. Code copies the numbers and the status, so there is nothing to check."""
     if len(facts) == 1:
         (name, fact), = facts.items()
-        reading = "" if fact["status"] == "unknown" else f"{fact['reading']}. "
+        if fact["status"] == "unknown":     # The reading says what went wrong.
+            return [f"{labels[name]}: {fact['reading'][:1].upper()}{fact['reading'][1:]}."]
+        reading = f"{fact['reading']}. "
         return [f"{labels[name]}: {reading}{dict(MOODS).get(fact['status'], 'Looks fine')}."]
     found = []
     for status, mood in MOODS:
