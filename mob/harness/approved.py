@@ -6,7 +6,7 @@ from pathlib import Path
 
 LIST = Path(__file__).resolve().parent.parent.parent / "policies" / "approved-skills.txt"
 NEEDS = ("TITLE", "CHECKS", "MENU", "HINT", "TOPICS", "OFFER", "LOOK_FIRST")
-READINGS = ("LABELS", "WORDS", "SUBJECTS", "SOURCE", "look")    # a skill with read() opens pages instead
+READINGS = ("LABELS", "WORDS", "SUBJECTS", "SOURCE", "look")    # for a skill without read() or search()
 
 
 class SkillError(Exception):
@@ -30,7 +30,7 @@ def skills(file=LIST):
             skill = importlib.import_module(f"skills.{name}.skill")
         except Exception as exc:  # A broken skill can fail in any way.
             raise SkillError(f"The approved skill {name} didn't load: {exc}") from exc
-        missing = [need for need in NEEDS + (() if hasattr(skill, "read") else READINGS)
+        missing = [need for need in NEEDS + (() if hasattr(skill, "read") else ("open_file",) if hasattr(skill, "search") else READINGS)
                    if not hasattr(skill, need)]
         if missing:
             raise SkillError(f"The approved skill {name} is missing: {', '.join(missing)}")

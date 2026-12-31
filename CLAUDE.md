@@ -10,7 +10,7 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 
 - **Working:** `./mob-ops rental` opens a chat session in tmux with three panes: the chat, what the workers are doing, and how the homelab is. `--close` shuts it, `--resume` brings it back, and `--ask "question"` gives one quick answer.
 - **Install:** `./install.sh` makes `mob-ops` work from any folder, and in zsh turns on Tab for session names (a marked block in `~/.zshrc`). `./install.sh --remove` undoes both.
-- **What it can do:** a Mac check-up, explaining this project's own pages, and drafting a merge request from the current branch. All three only read, and the Critic checks them. A simple question about the Mac is answered by code, without the Scout and the Critic. The Navigator answers everything else by itself, in one model call, and code marks it as not checked. Ask it to explain something and it starts with the main point. All on Gemma 4, without the internet.
+- **What it can do:** a Mac check-up, finding and reading files in the [approved folders](policies/approved-folders.txt), explaining this project's own pages, and drafting a merge request from the current branch. All four only read, and the Critic checks them. A simple question about the Mac is answered by code, without the Scout and the Critic. The Navigator answers everything else by itself, in one model call, and code marks it as not checked. Ask it to explain something and it starts with the main point. All on Gemma 4, without the internet.
 - **Memory:** the Navigator gets a short note about the last 3 requests, never the whole chat. Workers get only the request, spelled out in full.
 - **Handoff:** after 10 requests it offers a fresh session, or type `/roll` any time. Then `rental` closes and `rental-2` opens with a short `handoff.md`. It shows the plan and waits: go, or re-plan.
 - **Clean-up:** `--clean-up` lists chats, logs, and reports not used in 3 days, and deletes them only after a yes. Open sessions stay. The numbers (tokens, time, results) are kept in `stats.jsonl`, without any of the words.
@@ -36,8 +36,8 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 | `hooks/` | The check that stops a commit without a conventional message |
 | `practice/` | Made-up receipts, answers, and the model test |
 | `roles/` | One strict scope per role: Navigator, Scout, Critic, Driver, Coach |
-| `skills/` | What the mob can do, one folder each: the Mac check-up, explain, and merge request. Copy `template.md` for a new page |
-| `policies/` | Guardrails, the approved skills list, and how agents talk to the user |
+| `skills/` | What the mob can do, one folder each: the Mac check-up, files, explain, and merge request. Copy `template.md` for a new page |
+| `policies/` | Guardrails, the approved skills and folders, and how agents talk to the user |
 | `tests/` | Tests with a stand-in for the model |
 
 ## Working on this repo

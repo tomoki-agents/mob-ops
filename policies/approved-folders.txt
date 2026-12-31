@@ -1,0 +1,3 @@
+# Folders the Scout may look in, one per line. It can only read, never change anything.
+# Not listed means not visible. Only the user approves changes, through GitHub.
+~/homelab

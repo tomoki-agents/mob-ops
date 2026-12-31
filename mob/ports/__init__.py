@@ -22,7 +22,8 @@ class Record(Protocol):
 
 @runtime_checkable
 class Skill(Protocol):
-    """What every skill brings. It also has look(), to take readings, or read(name), to open a page."""
+    """What every skill brings. It also has one of these: look(), to take readings; read(name), to open
+    a page; or search(request) with open_file(name), to find files."""
     TITLE: str
     CHECKS: Tuple[str, ...]
     MENU: str

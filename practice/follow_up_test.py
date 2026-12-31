@@ -12,6 +12,7 @@ from mob.domain import chat, routing  # noqa: E402
 from mob.harness import approved, model, session  # noqa: E402
 from mob.harness.request import role  # noqa: E402
 
+FOUND = "- Most recent: Asked: Where is backup.md? Looked at: find. Answer: Found: homelab/docs/backup.md."
 NUMBER = "- Most recent: Asked: How much space is left? Looked at: disk. Answer: You have 881 GB free of 995 GB."
 MAC = "Asked: How is my Mac doing? Looked at: disk, memory, uptime. Answer: Your Mac is performing well."
 STORAGE = "Asked: What about storage? Looked at: disk. Answer: Your Mac storage is doing well."
@@ -105,6 +106,16 @@ CASES = [
     (NUMBER, "will a 50 GB game fit?", {"disk"}),
     (NUMBER, "how full is it?", {"disk"}),
     (NUMBER, "what is an SSD?", set()),
+    # Files in the approved folders.
+    ("", "where is the network diagram?", {"find"}),
+    ("", "which files mention tailscale?", {"find"}),
+    ("", "find my backup script", {"find"}),
+    ("", "what does backup.md say?", {"read"}),
+    ("", "summarize the file notes.txt", {"read"}),
+    (FOUND, "what does it say?", {"read"}),
+    ("", "how do I find a file on a Mac?", set()),
+    ("", "delete backup.md", set()),
+    ("", "write me a backup script", set()),
     # Close to a follow-up, but not one.
     (DISK, "how is my whole Mac doing?", {"disk", "memory", "uptime"}),
     (MIXED, "check everything again", {"disk", "memory", "uptime"}),
