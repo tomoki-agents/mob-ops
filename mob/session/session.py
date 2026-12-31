@@ -114,7 +114,7 @@ def say(who, text):
 
 
 def progress(who, text):
-    # The workers have their own panes, so the chat shows only the Navigator and problems.
+    # The workers show up in the activity pane, so the chat shows only the Navigator and problems.
     if who in ("NAVIGATOR", "CODE", "BLOCKED"):
         shade = color.QUIET if who == "NAVIGATOR" else color.STATUS["watch" if who == "CODE" else "problem"]
         print(color.paint(f"      ({text})", shade), flush=True)

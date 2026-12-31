@@ -320,7 +320,7 @@ The model never adds up money, restarts a service, or installs an update.
 1. ~~Compare models on practice receipts.~~ Done.
 2. **Now: the Mac check-up.** Everything runs on this Mac and only looks, so we can get the basics right first.
    - ~~One question, all four roles.~~ Built: `mob-ops --ask "question"`.
-   - ~~Named sessions in tmux.~~ Built: `mob-ops rental`, `--close`, `--resume`. The panes only show the logs; agents still pass notes through files.
+   - ~~Named sessions in tmux.~~ Built: `mob-ops rental`, `--close`, `--resume`. The panes only show the logs and the Mac's readings; agents still pass notes through files.
    - ~~Remember what was said earlier in the chat.~~ Built: only the Navigator sees a short note, and spells out follow-ups for the workers.
    - Rolling, in small slices:
      1. ~~Notice when it is time, and offer to start fresh.~~ Built. Code offers after 10 requests, because the note only covers the last 3. The prompt itself stays small.
