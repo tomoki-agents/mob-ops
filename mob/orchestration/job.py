@@ -102,25 +102,26 @@ def write(mob, job, item):
 
 
 def review(mob, job, item):
-    """The Critic reads the draft, the Driver fixes it once, and the Critic reads it again. What is left goes to the user."""
-    problems, fixed = judged(mob, job, item), []
-    if problems:
-        made = drafted(mob, job, item, problems)
+    """The Critic reads the draft. Only serious problems send it back: the Driver fixes it once, and the Critic reads it again.
+    What is still serious goes to the user first. Small things are only listed."""
+    serious, optional = judged(mob, job, item)
+    fixed = []
+    if serious:
+        made = drafted(mob, job, item, serious)
         if made:
-            fixed = problems
+            fixed = serious
             job.update(draft=made["text"], unknown=made["unknown"])
-            problems = judged(mob, job, item)
-    if not fixed and not problems:
-        return "The Critic found no mistakes in the draft above.", "answered"
-    lines = ["The Critic asked for:"] + [f"- {text}" for text in fixed] + ["", "The draft now:", ""] if fixed else []
-    text = "\n".join(lines) + draft.show(job["draft"], job["unknown"])
-    if problems:
-        text += "\n\nThe Critic still sees this, so please decide:\n" + "\n".join(f"- {problem}" for problem in problems)
-    return text, "answered"
+            serious, optional = judged(mob, job, item)
+    if not fixed and not serious:
+        return "The Critic found no serious problems in the draft above." + draft.small(optional), "answered"
+    lines = ["The Critic found this, and the Driver fixed the draft:"] + [f"- {text}" for text in fixed] + ["", ""] if fixed else []
+    return "\n".join(lines) + draft.show(job["draft"], job["unknown"], serious, optional), "answered"
 
 
 def judged(mob, job, item):
+    """Returns (serious problems, small ones)."""
     answer, seconds = mob.ask("critic", draft.CRITIC_TASK, draft.given(job, item), draft.CRITIC_FORM)
-    problems = [chat.clean(text) for text in answer["problems"] if text.strip()]
-    mob.show("CRITIC", f"{'; '.join(problems) or 'found no mistakes'}  ({seconds}s)")
-    return problems
+    found = [(chat.clean(problem["what"]), problem["serious"]) for problem in answer["problems"] if problem["what"].strip()]
+    serious, optional = ([text for text, bad in found if bad is wanted] for wanted in (True, False))
+    mob.show("CRITIC", f"{'; '.join(serious) or 'found no serious problems'}  ({seconds}s)")
+    return serious, optional

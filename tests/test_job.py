@@ -21,6 +21,12 @@ PLAN = {"goal": "A guide to naming cats.", "slices": [LOOK, WRITE, CHECK]}
 ROUTE = {"meaning": "How is my disk?", "same": False, "next": "mac-checkup", "checks": ["disk"], "more": [], "cannot": "", "answer": ""}
 TEXT = {"text": "Pick a short name. Say it out loud and see if the cat looks up.", "unknown": ["The cat's color"]}
 BETTER = {"text": "Pick a short name with two syllables. Say it out loud first.", "unknown": []}
+
+
+def problem(what, serious=True):
+    return {"what": what, "serious": serious}
+
+
 BIG = "write a guide to naming cats"
 
 
@@ -72,7 +78,7 @@ class JobTest(unittest.TestCase):
         self.assertIn("Pick a short name.", screen)
         self.assertIn("- The cat's color", screen)
         self.assertIn(draft.NOTE, screen)
-        self.assertIn("The Critic found no mistakes", screen)
+        self.assertIn("The Critic found no serious problems", screen)
         self.assertIn("the plan is finished", screen)
         self.assertIsNone(self.session.job())
         self.assertIn("874 GB free", self.prompts[2])                 # The Driver got what the Scout found.
@@ -80,10 +86,20 @@ class JobTest(unittest.TestCase):
 
     def test_the_critic_sends_a_draft_back_once(self):
         plan_ = {**PLAN, "slices": [WRITE, CHECK]}
-        screen = self.chat([BIG, "go", "go"], plan_, TEXT, {"problems": ["Say how long."]}, BETTER, {"problems": ["Too short."]})
-        self.assertIn("two syllables", screen)
-        self.assertIn("The Critic still sees this, so please decide:\n      - Too short.", screen)
-        self.assertIn("- Say how long.", self.prompts[3])
+        screen = self.chat([BIG, "go", "go"], plan_, TEXT, {"problems": [problem("That is false."), problem("Add a list.", False)]},
+                           BETTER, {"problems": [problem("Still false.")]})
+        self.assertIn("The Driver fixed the draft:\n      - That is false.".replace("The Driver", "the Driver"), screen)
+        warning = "The Critic still sees a serious problem, so please decide:\n      - Still false."
+        self.assertLess(screen.index(warning), screen.index("two syllables"))      # Serious things come before the draft.
+        self.assertIn("- That is false.", self.prompts[3])
+        self.assertNotIn("Add a list.", self.prompts[3])                          # The Driver only fixes what is serious.
+
+    def test_small_problems_are_optional_and_cost_no_extra_call(self):
+        only = {**PLAN, "slices": [WRITE, CHECK]}
+        screen = self.chat([BIG, "go", "go"], only, TEXT, {"problems": [problem("Name a tool.", False)]})
+        self.assertIn("found no serious problems", screen)
+        self.assertIn("Optional, if you want to go further:\n      - Name a tool.", screen)
+        self.assertEqual(len(self.prompts), 3)
 
     def test_the_plan_can_be_changed_and_done_slices_stay(self):
         shorter = {"goal": "A short guide.", "slices": [WRITE]}

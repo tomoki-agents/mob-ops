@@ -133,7 +133,8 @@ def describe(step):
         if step["who"] == "driver":     # The draft itself is in the chat.
             lines = [(f"  wrote a draft of {len(answer['text'].split())} words", None)]
         elif step["who"] == "critic" and "problems" in answer:
-            lines = [(f"  {text}", status["watch"]) for text in answer["problems"]] or [("  found no mistakes", status["ok"])]
+            lines = [(f"  {'SERIOUS' if one['serious'] else 'optional'}: {one['what']}", status["problem" if one["serious"] else "watch"])
+                     for one in answer["problems"]] or [("  found no mistakes", status["ok"])]
         elif step["who"] == "scout" and answer.get("covered") is False:
             lines = [("  this page doesn't cover it", None)]
         elif step["who"] == "scout" and "bluf" in answer:
@@ -150,17 +151,35 @@ def describe(step):
     return lines + [(f"done in {step['seconds']}s", quiet)]
 
 
+def refused(step):
+    """What plain code decided: (who, lines). Only the safety gate also says when all is well."""
+    what, problem = step["what"], color.STATUS["problem"]
+    if what == "safety gate":
+        return "gate", [(f"refused: {text}", problem) for text in step["problems"]] or [(f"all checks passed for {step['file']}", color.STATUS["ok"])]
+    if what in ("draft refused", "plan refused"):
+        return "code", [(f"{what}: {text}", color.STATUS["watch"]) for text in step["problems"]]
+    if what == "blocked":
+        return "code", [(f"blocked: {step['reason']}", problem)]
+    if what == "false claim":
+        return "code", [("corrected: it said it did something, which it can't", color.STATUS["watch"])]
+    if what == "big job":
+        return "code", [(f"big job: {', '.join(step['reasons'])}", color.QUIET)]
+    return "code", []
+
+
 def feed(step):
     """The activity lines for one step: who did it, then what. Ends each request with one line of totals."""
     who, lines = step["who"], []
     if step["what"] == "finished":
-        good = "ok" if step["result"] in ("checked", "answered", "no recipe", "needs a plan", "saved") else \
+        good = "ok" if step["result"] in ("checked", "answered", "no recipe", "needs a plan", "saved", "waiting for a yes") else \
             "watch" if step["result"] == "stopped by user" else "problem"
         spent = [f"{step['tokens']:,} tokens", f"{step['calls']} call{'' if step['calls'] == 1 else 's'}"]
         spent += [f"{step['seconds']}s"] if "seconds" in step else []
         who, lines = "done", [(f"{step['result']}  ({', '.join(spent)})", color.STATUS[good])]
     elif who == "navigator" and step["what"] == "model call":
         lines = [(f"done in {step['seconds']}s", color.QUIET)]     # The chat already shows what it decided.
+    elif who == "code":
+        who, lines = refused(step)
     elif who in color.AGENTS:
         lines = describe(step)
     return [(who if number == 0 else "", text, shade) for number, (text, shade) in enumerate(lines)]

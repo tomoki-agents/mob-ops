@@ -3,14 +3,18 @@ from ..domain import gate
 from ..ports import Files
 
 
-def offer(files: Files, name, text):
-    """Return (what to tell the user, True if they can say yes to it)."""
+ASKING = "waiting for a yes"
+
+
+def offer(mob, files: Files, name, text):
+    """Before the question. Returns (what to tell the user, result). They can say yes only if the result is ASKING."""
     try:
         facts = files.look(name)
+        reasons = gate.problems(name, text, facts)
     except OSError as exc:
-        return gate.refusal([str(exc)]), False
-    reasons = gate.problems(name, text, facts)
-    return (gate.refusal(reasons), False) if reasons else (gate.question(facts["place"], text, facts["new_folder"]), True)
+        reasons = [str(exc)]
+    mob.thread.log("code", "safety gate", file=name, problems=reasons)
+    return (gate.refusal(reasons), "stopped") if reasons else (gate.question(facts["place"], text, facts["new_folder"]), ASKING)
 
 
 def save(mob, files: Files, name, text):
@@ -24,7 +28,8 @@ def save(mob, files: Files, name, text):
         found = files.write(name, text)
         mob.thread.log("driver", "tool", tool="save_draft", file=facts["place"], same=found == text)
     except (OSError, ValueError) as exc:
-        return gate.refusal([f"{exc}"]), "stopped"
+        mob.thread.log("code", "safety gate", file=name, problems=[str(exc)])
+        return gate.refusal([str(exc)]), "stopped"
     if found != text:
         return f"Something went wrong: {facts['place']} is there, but it is not the same as the draft. Please look at it.", "stopped"
     mob.memory = f"Asked: Save the draft. Answer: Saved as {facts['place']}."

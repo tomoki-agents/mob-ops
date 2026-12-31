@@ -18,9 +18,10 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 - **Not built:** `--roll` (the same as `/roll`, from outside the chat), Coach suggestions, the chat page, and any NAS or camera access.
 - **Tested:** two local models on made-up receipts. See the [results](practice/README.md).
 - **Removed:** the receipt filing code from before the rework. It is in git history, up to commit `19a0f65`.
-- **Big jobs:** code spots them from the user's words and says why. Then the Navigator shows a plan of at most 5 slices. Each "go" does one: the Scout looks, the Driver writes a draft in the chat, and the Critic has it fixed. The plan survives a close, and "stop" drops it. `/plan` makes anything big, and "just answer" skips it, but never for a change or something critical.
+- **Big jobs:** code spots them from the user's words and says why. Then the Navigator shows a plan of at most 5 slices. Each "go" does one: the Scout looks, the Driver writes a draft in the chat, and the Critic sends it back if something is serious. The plan survives a close, and "stop" drops it. `/plan` makes anything big, and "just answer" skips it, but never for a change or something critical.
 - **Saving:** "save it" after a finished plan saves the draft as one new file in the [write folder](policies/write-folder.txt), `~/homelab/drafts`. The safety gate checks it, the user says yes, the gate checks again, and code reads the file back. No model is called. Nothing can be edited, moved, or deleted.
-- **Next:** Deep mode, where Qwen4 reviews alone. See the [roadmap](HANDOFF.md#roadmap).
+- **Reviews:** the Critic marks each problem as serious or small. Only serious ones send a draft back.
+- **Next:** remembering more of a normal chat. Qwen4 as a second reader waits for receipts. See the [roadmap](HANDOFF.md#roadmap).
 
 **Hardware:** Mac Studio, M4 Max, 64GB. The phone will connect over Tailscale.
 
@@ -51,7 +52,7 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 - One Gherkin scenario per branch, at most 5 lines, agreed with the user first. If it needs two, split the work.
 - Merge requests: a short background, then the scenario. `mob-ops --ask "write the merge request"` drafts it.
 - Commits: Conventional Commits, small, with one short trade-off. Turn on the check once per clone: `git config core.hooksPath hooks`. Never push without asking.
-- After changing a prompt or role file, also run `python3 practice/critic_test.py`, `python3 practice/explain_test.py`, `python3 practice/merge_request_test.py`, `python3 practice/chat_test.py`, `python3 practice/follow_up_test.py`, `python3 practice/plan_test.py`, and `python3 practice/handoff_test.py` with the real model.
+- After changing a prompt or role file, also run `python3 practice/critic_test.py`, `python3 practice/explain_test.py`, `python3 practice/merge_request_test.py`, `python3 practice/chat_test.py`, `python3 practice/follow_up_test.py`, `python3 practice/plan_test.py`, `python3 practice/draft_review_test.py`, and `python3 practice/handoff_test.py` with the real model.
 - Test with made-up files in temporary folders, never the real NAS.
 - Run the tests: `python3 -m unittest discover -s tests`
 - `tests/test_strict_rules.py` holds the guardrails: which files may run programs, write, delete, or use the network, and what happens when the model answers nonsense. Loosen a list there only when the user agrees.
