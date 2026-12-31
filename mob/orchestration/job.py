@@ -1,6 +1,6 @@
 """A big job: the Navigator plans it, and after each go from the user one slice is done. It opens no files.
 A job is a plain dict, so it can be saved after every step: request, goal, slices, step, found, draft, unknown,
-corrections, firm (the plan can't be skipped), and change (it would change something)."""
+corrections, serious (what the Critic still sees), firm (the plan can't be skipped), and change (it would change something)."""
 from ..domain import chat, draft, plan
 from ..domain import edit as edits
 from ..domain.forms import OutOfScope
@@ -12,7 +12,7 @@ def make(mob, request, found, note=""):
     given = chat.given(f"The conversation so far:\n{note}\n\n" if note else "", request, layout=False)
     made = agreed_shape(mob, given, ()) or plan.simple(request, mob.skills)
     return {"request": request, "goal": chat.clean(made["goal"]), "slices": made["slices"], "step": 0, "found": [], "draft": "",
-            "unknown": [], "corrections": [], "firm": found.firm, "change": CHANGES in found.reasons}
+            "unknown": [], "corrections": [], "serious": [], "firm": found.firm, "change": CHANGES in found.reasons}
 
 
 def agreed_shape(mob, given, before):
@@ -113,6 +113,7 @@ def review(mob, job, item):
             fixed = serious
             job.update(draft=made["text"], unknown=made["unknown"])
             serious, optional = judged(mob, job, item)
+    job["serious"] = serious    # Kept with the draft, so the question before saving can say it again.
     if not fixed and not serious:
         return "The Critic found no serious problems in the draft above." + draft.small(optional), "answered"
     lines = ["The Critic found this, and the Driver fixed the draft:"] + [f"- {text}" for text in fixed] + ["", ""] if fixed else []

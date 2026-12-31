@@ -116,6 +116,7 @@ class Session:
     def keep_draft(self, job):
         """Remember a finished draft with all it was made from, so it can still be changed."""
         kept = {name: job[name] for name in ("request", "goal", "found", "corrections", "unknown")}
+        kept["serious"] = job.get("serious", [])    # A plan from before this was kept doesn't have it.
         self.add("draft", json.dumps({**kept, "text": job["draft"] + "\n"}, ensure_ascii=False))
 
     def draft_is_fresh(self):
@@ -335,7 +336,7 @@ def reply_about_saving(session, reply):
     else:
         name = gate.tidy(name) if name else saving.free_name(drafts, gate.name_for(draft["goal"]))
         asked = {"name": name, "text": draft["text"]}
-        message, result = at_the_gate(session, reply, saving.offer, asked)
+        message, result = at_the_gate(session, reply, saving.offer, {**asked, "serious": draft.get("serious", [])})
         tell(session, message)
         if result == saving.ASKING:
             session.add("save", json.dumps(asked, ensure_ascii=False))

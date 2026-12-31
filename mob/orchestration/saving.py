@@ -19,7 +19,7 @@ def free_name(files: Files, name):
     return name
 
 
-def offer(mob, files: Files, name, text):
+def offer(mob, files: Files, name, text, serious=()):
     """Before the question. Returns (what to tell the user, result). They can say yes only if the result is ASKING."""
     try:
         facts = files.look(name)
@@ -27,7 +27,9 @@ def offer(mob, files: Files, name, text):
     except OSError as exc:
         reasons = [str(exc)]
     mob.thread.log("code", "safety gate", file=name, problems=reasons)
-    return (gate.refusal(reasons), "stopped") if reasons else (gate.question(facts["place"], text, facts["new_folder"]), ASKING)
+    if reasons:
+        return gate.refusal(reasons), "stopped"
+    return gate.question(facts["place"], text, facts["new_folder"], serious), ASKING
 
 
 def save(mob, files: Files, name, text):

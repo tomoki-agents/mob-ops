@@ -93,6 +93,9 @@ class JobTest(unittest.TestCase):
         self.assertLess(screen.index(warning), screen.index("two syllables"))      # Serious things come before the draft.
         self.assertIn("- That is false.", self.prompts[3])
         self.assertNotIn("Add a list.", self.prompts[3])                          # The Driver only fixes what is serious.
+        self.assertEqual(self.session.draft()["serious"], ["Still false."])       # Kept for the question before saving.
+        self.chat(["make it shorter"], {"text": "Pick a short name with two syllables. Say it.", "unknown": []}, {"problems": []})
+        self.assertEqual(self.session.draft()["serious"], [])                     # A new review takes its place.
 
     def test_small_problems_are_optional_and_cost_no_extra_call(self):
         only = {**PLAN, "slices": [WRITE, CHECK]}
