@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+"""Stops a commit without a conventional message. Git runs this before it saves a commit.
+
+Turn it on:  git config core.hooksPath hooks
+Turn it off: git config --unset core.hooksPath
+"""
+import re
+import sys
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from skills.merge_request import writer  # noqa: E402  One rule, shared with the merge-request skill.
+
+GIT_WROTE_IT = re.compile(r'(?:Merge |Revert "|fixup! |squash! |amend! ).*')
+
+
+def main(file):
+    lines = Path(file).read_text(encoding="utf-8", errors="replace").splitlines()
+    first = next((line.strip() for line in lines if line.strip() and not line.startswith("#")), "")
+    if not first or GIT_WROTE_IT.fullmatch(first) or writer.CONVENTIONAL.fullmatch(first):
+        return 0  # Git itself stops an empty message.
+    print(f"Commit stopped. The message needs to say what kind of change it is.\n\n"
+          f"  Yours:   {ascii(first)[1:-1]}\n  Example: fix: show the right disk space\n\n"
+          f"It can start with: {writer.KINDS.replace('|', ', ')}. Your changes are still here, so just commit again.",
+          file=sys.stderr)
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1]))
