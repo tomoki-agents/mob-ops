@@ -73,7 +73,7 @@ Every step is recorded in `threads/`. The rest of this page is the plan it is gr
 | Navigator | Talks to you, answers what it can, hands over the rest | Yes | No |
 | Scout | Looks things up: the Mac, files, later the NAS and cameras | Yes | No |
 | Critic | Asks "is this true?" and, before a change, "what could go wrong?" | Yes | No |
-| Driver | Makes one approved change | No, plain code | Yes, in one folder only |
+| Driver | Drafts a change, then makes it after your yes | For the draft. Code makes the real change | Yes, in one folder only |
 | Coach | Parked: suggests improvements once there is enough history | Later | No |
 
 Each worker starts fresh with its own instructions, a short note, and only the tools it needs.
