@@ -16,13 +16,27 @@ def form(**fields):
     return {"type": "object", "properties": fields, "required": list(fields), "additionalProperties": False}
 
 
+def with_choices(skills):
+    """Skills with more than one check. For the others there is nothing to choose, so the model is not asked."""
+    return [skill for skill in skills.values() if len(skill.CHECKS) > 1]
+
+
 def navigator_form(skills):
+    choices = [check for skill in with_choices(skills) for check in skill.CHECKS]
     return form(
         meaning=SHORT,
         recipe={"type": "string", "enum": [*skills, "none"]},
-        checks={"type": "array", "items": {
-            "type": "string", "enum": [check for skill in skills.values() for check in skill.CHECKS]}},
+        checks={"type": "array", "items": {"type": "string", "enum": choices}} if choices else
+        {"type": "array", "items": {"type": "string"}, "maxItems": 0},
         cannot=SHORT)
+
+
+def chosen(skills, plan):
+    """The checks to run for this plan, in the skill's own order. Empty if no recipe fits."""
+    skill = skills.get(plan["recipe"])
+    if not skill:
+        return []
+    return [name for name in skill.CHECKS if name in plan["checks"] or len(skill.CHECKS) == 1]
 
 
 def scout_form(skill):
@@ -46,7 +60,7 @@ def topics(skills):
 
 def navigator_task(skills):
     recipes = "\n".join(f"- {name}: {skill.MENU}" for name, skill in skills.items())
-    hints = " ".join(skill.HINT for skill in skills.values())
+    hints = " ".join(skill.HINT for skill in with_choices(skills))
     return f"""Your task: choose a recipe for the user's request.
 
 Recipes:
@@ -180,7 +194,7 @@ class Mob:
             request = plan["meaning"] or request
         recipe = plan["recipe"]
         skill = self.skills.get(recipe)
-        checks = [name for name in skill.CHECKS if name in plan["checks"]] if skill else []
+        checks = chosen(self.skills, plan)
         if not checks:
             self.show("NAVIGATOR", f"no recipe fits  ({seconds}s)")
             self.memory = f"Asked: {request} Answer: {plan['cannot'] or 'not something I can do yet.'}"
@@ -231,22 +245,22 @@ class Mob:
             "Two drafts were refused, so the user got plain numbers.", "numbers only", extra
 
     def explain_page(self, skill, recipe, name, request):
-        """The same, for a skill that opens a page instead of taking readings."""
+        """The same, for a skill that opens a page instead of taking readings. It may bring its own writer."""
+        writer = getattr(skill, "WRITER", pages)
         try:
             page = skill.read(name)
         except (OSError, ValueError) as exc:
-            raise Stop(f"I couldn't open that page: {exc}.") from exc
+            raise Stop(f"I couldn't read that: {exc}.") from exc
         self.thread.log("scout", "tool", tool=f"{recipe}.read", page=name)
-        draft = self.trusted_draft(request, f"The page:\n{page}", pages.SCOUT_TASK, pages.FORM, pages.CRITIC_TASK,
-                                   check=lambda draft: pages.check(draft, page), texts=pages.for_critic)
-        extra = f"Source: the {name} page"
+        draft = self.trusted_draft(request, f"{writer.LABEL}:\n{page}", writer.SCOUT_TASK, writer.FORM, writer.CRITIC_TASK,
+                                   check=lambda draft: writer.check(draft, page), texts=writer.for_critic)
+        source = f"Source: {name}"
         if draft:
-            if draft["steps"]:
-                extra = f"{pages.diagram(draft['steps'])}\n\n{extra}"
-            return pages.show(draft), "The Critic and the number check agree with the summary.", "checked", extra
-        self.show("CODE", "giving you the page's headings instead")
-        return ["I couldn't write a summary I trust, so here is what the page covers.", ""] + pages.outline(page), \
-            "Two drafts were refused, so the user got the headings.", "outline only", extra
+            return writer.show(draft, page), "The Critic and the code checks agree with the draft.", "checked", \
+                f"{writer.extra(draft)}\n\n{source}".strip()
+        self.show("CODE", "giving you a plain outline instead")
+        return ["I couldn't write a version I trust, so here is a plain outline.", ""] + writer.outline(page), \
+            "Two drafts were refused, so the user got an outline.", "outline only", source
 
     def trusted_draft(self, request, source, task, shape, critic, check, texts):
         """Have the Scout write, then code and the Critic check. Returns None if two drafts were refused."""

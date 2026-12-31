@@ -56,7 +56,7 @@ class ApprovedTest(unittest.TestCase):
     def test_an_approved_skill_can_be_picked(self):
         message = self.ask(
             self.load("mac_checkup", "plants"),
-            {"meaning": "", "recipe": "plants", "checks": ["soil"], "cannot": ""},
+            {"meaning": "", "recipe": "plants", "checks": [], "cannot": ""},
             {"headline": "Your plants are fine.", "lines": [{"check": "soil", "text": "It is 41% wet."}], "missing": ""},
             {"verdicts": [{"line": n, "supported": True, "reason": ""} for n in (1, 2)]})
         self.assertEqual(message, "Your plants are fine.\n\n- Soil: It is 41% wet.")

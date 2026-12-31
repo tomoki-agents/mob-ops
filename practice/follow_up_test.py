@@ -69,6 +69,10 @@ CASES = [
     ("", "which commands can I use?", {"overview"}),
     ("", "explain the mac check-up skill", {"mac-checkup-skill"}),
     ("", "explain the news today", set()),
+    ("", "write the merge request", {"branch"}),
+    ("", "draft a PR for this branch", {"branch"}),
+    ("", "are my commit messages ok?", {"branch"}),
+    ("", "push my branch", set()),
 ]
 
 
@@ -82,7 +86,7 @@ def main():
             reply, tokens, _ = model.ask(f"{instructions}\n---\n\n{loop.navigator_task(skills)}\n\n---\n\n{given}",
                                          loop.navigator_form(skills))
             plan = json.loads(reply)
-            picked = set(plan["checks"]) if plan["recipe"] != "none" else set()
+            picked = set(loop.chosen(skills, plan))
             failed += picked != expected
             print(f"{'ok  ' if picked == expected else 'MISS'} {request}  ->  {', '.join(sorted(picked)) or 'no recipe'}"
                   f"  | {plan['meaning']} | {plan['cannot']} ({tokens} tokens)")

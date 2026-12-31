@@ -72,7 +72,7 @@ There's a diagram of this in report 0001.""")
         invented = {**DRAFT, "bluf": "There are 99 rules."}
         message = self.ask(PLAN, invented, DRAFT, verdicts(6, wrong=2))
         self.assertIn("not in the page: 99", self.prompts[2])
-        self.assertTrue(message.endswith("here is what the page covers.\n\n- Rules\n- Always"))
+        self.assertTrue(message.endswith("here is a plain outline.\n\n- Rules\n- Always"))
         self.assertEqual(self.result()["result"], "outline only")
 
     def test_shape_of_a_draft(self):
@@ -110,7 +110,7 @@ There's a diagram of this in report 0001.""")
 
     def test_a_page_that_cannot_be_opened_stops_cleanly(self):
         message = self.ask(PLAN, read=mock.Mock(side_effect=OSError("it is gone")))
-        self.assertEqual(message, "I couldn't open that page: it is gone. Nothing was changed.")
+        self.assertEqual(message, "I couldn't read that: it is gone. Nothing was changed.")
 
     def test_the_panes_can_show_it(self):
         self.ask(PLAN, DRAFT, verdicts(6))
