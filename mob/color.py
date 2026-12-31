@@ -2,7 +2,7 @@
 import os
 import sys
 
-AGENTS = {"navigator": 39, "scout": 37, "critic": 170, "driver": 208, "totals": 245}   # blue, teal, pink, orange, gray
+AGENTS = {"navigator": 39, "scout": 37, "critic": 170, "driver": 208}   # blue, teal, pink, orange
 STATUS = {"ok": 35, "watch": 178, "problem": 196, "unknown": 178}                      # green, yellow, red, yellow
 QUIET = 245
 

@@ -69,7 +69,7 @@ Gemma 4, 2026-12-30. Run the scripts in `practice/` to compare.
 
 | Command | What it does |
 |---|---|
-| `mob-ops rental` | Opens a tmux chat, with a pane per worker. `--close` and `--resume` too |
+| `mob-ops rental` | Opens a tmux chat, with one pane for the workers' activity and one for the homelab's status. `--close` and `--resume` too |
 | `/roll` in a chat | Starts a fresh session from a short handoff. Offered after 10 requests |
 | `--ask "question"` | One quick answer |
 | `--coach` | Totals and the worst requests. Only the numbers so far |

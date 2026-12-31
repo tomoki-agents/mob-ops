@@ -38,13 +38,30 @@ class WatchTest(unittest.TestCase):
                 "facts": {"disk": {"reading": "6% free", "status": "problem"}}}
         self.assertEqual(watch.describe(look), [("  disk: 6% free [problem]", red)])
 
-    def test_totals(self):
-        totals = watch.Totals()
-        totals.add(SCOUT)
-        totals.add(CRITIC)
-        end = totals.add({"who": "code", "what": "finished", "result": "blocked", "seconds": 4})
-        self.assertIn("240 tokens", end[0][0])
-        self.assertEqual(end[1], ("result: blocked", color.STATUS["problem"]))
+    def test_feed_names_each_worker_once_per_step(self):
+        self.assertEqual(watch.feed(SCOUT), [("scout", '"Fine."', None), ("", "  - Lots free.", None),
+                                             ("", "done in 1.5s", color.QUIET)])
+        self.assertEqual(watch.feed({**SCOUT, "who": "navigator", "output": "{}"}), [("navigator", "done in 1.5s", color.QUIET)])
+        self.assertEqual(watch.feed({"who": "user", "what": "asked", "text": "hi"}), [])
+        end = {"who": "code", "what": "finished", "result": "blocked", "calls": 1, "tokens": 1240}
+        self.assertEqual(watch.feed({**end, "seconds": 4}), [("done", "blocked  (1,240 tokens, 1 call, 4s)", color.STATUS["problem"])])
+        self.assertEqual(watch.feed(end)[0][1], "blocked  (1,240 tokens, 1 call)")     # stopped by the user: no time
+
+    def test_homelab_shows_readings_and_what_the_chat_used(self):
+        looks = mock.Mock(LABELS={"disk": "Disk"}, look=lambda: {"disk": {"reading": "6% free", "status": "problem"}})
+        pages = mock.Mock(spec=["read"])
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            current = session.Session(home, "rental")
+            current.create()
+            for number, text in (("0001", json.dumps({"time": "2026-12-30T10:00:00Z", **SCOUT, "tokens_in": 1180}) + "\n"), ("0002", '{"wh')):
+                (home / "threads" / number).mkdir(parents=True)
+                (home / "threads" / number / "log.jsonl").write_text(text)
+                current.add("thread", number)
+            current.add("thread", "0003")       # its log was deleted
+            lines = watch.homelab(current, home / "threads", {"mac": looks, "explain": pages})
+        self.assertEqual(lines[0], ("Disk      6% free", color.STATUS["problem"]))
+        self.assertIn(("This chat 1 request, 1,200 tokens", None), lines)
 
     def test_color_only_on_a_screen_and_can_be_turned_off(self):
         screen = mock.Mock(isatty=lambda: True)
@@ -84,7 +101,7 @@ class WatchTest(unittest.TestCase):
                                  ("0007", "finished")])
 
     @unittest.skipUnless(shutil.which("tmux"), "tmux is not installed")
-    def test_window_has_a_pane_for_each_agent(self):
+    def test_window_has_three_panes(self):
         # A private server per run. Cleanup names it directly, so it can never reach real sessions.
         socket = f"mob-ops-test-{os.getpid()}"
         self.addCleanup(subprocess.run, ["tmux", "-L", socket, "kill-server"], capture_output=True)
@@ -94,7 +111,7 @@ class WatchTest(unittest.TestCase):
             watch.build(program, "rental")
             watch.build(program, "rental-2")
             roles = watch.tmux("list-panes", "-t", "=rental:", "-F", "#{@role}").stdout.splitlines()
-            self.assertEqual(roles, ["RENTAL: YOU + NAVIGATOR", "SCOUT", "CRITIC", "DRIVER", "TOKENS / TIME"])
+            self.assertEqual(roles, ["RENTAL: YOU + NAVIGATOR", "ACTIVITY", "HOMELAB"])
             watch.close("rental")
             self.assertEqual(watch.all_open(), ["rental-2"])
             self.assertFalse(watch.is_open("rental"))    # It must not match rental-2.

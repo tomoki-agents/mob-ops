@@ -8,11 +8,13 @@ import time
 from datetime import datetime
 
 from .. import color
+from ..engine import approved, stats
 from ..session import session
 
 SOCKET = "mob-ops"      # its own tmux server, so it never touches the user's other sessions
-PANES = ("scout", "critic", "driver", "totals")
+PANES = {"activity": 45, "homelab": 30}  # beside the chat, then below that: the share each one takes, in percent
 REPLAY = 3              # how many past requests the panes show when coming back
+REFRESH = 30            # seconds between looks at the homelab
 
 
 class WatchError(Exception):
@@ -44,7 +46,7 @@ def choices(home, action):
 
 
 def build(program, name, size=(140, 36)):
-    """Create the window in the background: chat on the left, one pane per worker on the right."""
+    """Create the window in the background: chat on the left, activity and the homelab on the right."""
     def run(*options):
         return [sys.executable, str(program), *options]
     main = tmux("new-session", "-d", "-P", "-F", "#{pane_id}", "-s", name, "-c", str(program.parent),
@@ -57,14 +59,13 @@ def build(program, name, size=(140, 36)):
         tmux("set-option", "-w", "-t", main, "pane-active-border-style", "default")
         tmux("set-option", "-p", "-t", main, "@role", f"{name.upper()}: YOU + NAVIGATOR")
         tmux("set-option", "-p", "-t", main, "@color", f"colour{color.AGENTS['navigator']}")
-        target, side, share = main, "-h", 45
-        for number, role in enumerate(PANES):
+        target, side = main, "-h"
+        for role, share in PANES.items():
             target = tmux("split-window", "-d", side, "-l", f"{share}%", "-P", "-F", "#{pane_id}",
                           "-t", target, *run("--pane", role, name)).stdout.strip()
-            tmux("set-option", "-p", "-t", target, "@role", "TOKENS / TIME" if role == "totals" else role.upper())
-            tmux("set-option", "-p", "-t", target, "@color", f"colour{color.AGENTS[role]}")
-            left_over = len(PANES) - number
-            side, share = "-v", round(100 * (left_over - 1) / left_over)
+            tmux("set-option", "-p", "-t", target, "@role", role.upper())
+            tmux("set-option", "-p", "-t", target, "@color", f"colour{color.QUIET}")
+            side = "-v"
         tmux("select-pane", "-t", main)
     except subprocess.CalledProcessError:
         close(name)
@@ -145,24 +146,20 @@ def describe(step):
     return lines + [(f"done in {step['seconds']}s", quiet)]
 
 
-class Totals:
-    def __init__(self):
-        self.calls = self.tokens = 0
-        self.seconds = 0.0
-
-    def add(self, step):
-        if step["what"] == "model call":
-            used = step["tokens_in"] + step["tokens_out"]
-            self.calls += 1
-            self.tokens += used
-            self.seconds += step["seconds"]
-            return [(f"{step['who']:<10} {used:>5} tokens  {step['seconds']:>5}s", color.AGENTS[step["who"]])]
-        if step["what"] == "finished":
-            result = step["result"]
-            good = "ok" if result in ("checked", "answered", "no recipe") else "watch" if result == "stopped by user" else "problem"
-            return [(f"TOTAL      {self.tokens:>5} tokens  {step.get('seconds', round(self.seconds, 2)):>5}s"
-                     f"  ({self.calls} calls)", None), (f"result: {result}", color.STATUS[good])]
-        return []
+def feed(step):
+    """The activity lines for one step: who did it, then what. Ends each request with one line of totals."""
+    who, lines = step["who"], []
+    if step["what"] == "finished":
+        good = "ok" if step["result"] in ("checked", "answered", "no recipe") else \
+            "watch" if step["result"] == "stopped by user" else "problem"
+        spent = [f"{step['tokens']:,} tokens", f"{step['calls']} call{'' if step['calls'] == 1 else 's'}"]
+        spent += [f"{step['seconds']}s"] if "seconds" in step else []
+        who, lines = "done", [(f"{step['result']}  ({', '.join(spent)})", color.STATUS[good])]
+    elif who == "navigator" and step["what"] == "model call":
+        lines = [(f"done in {step['seconds']}s", color.QUIET)]     # The chat already shows what it decided.
+    elif who in color.AGENTS:
+        lines = describe(step)
+    return [(who if number == 0 else "", text, shade) for number, (text, shade) in enumerate(lines)]
 
 
 def follow(file, wait=0.2):
@@ -203,12 +200,51 @@ def steps(session, folder):
                 break  # It crashed, or its log was deleted, and a newer request has started.
 
 
-def pane(session, folder, role):
-    shown, totals = None, None
+def activity(session, folder):
+    """Everything the workers do, in the order it happens."""
+    shown = None
     for thread, step in steps(session, folder):
         if thread != shown:
-            shown, totals = thread, Totals()
+            shown = thread
             print(color.paint(f"--- {thread} ---", color.QUIET), flush=True)
-        lines = totals.add(step) if role == "totals" else describe(step) if step["who"] == role else []
-        for text, shade in lines:
-            print(color.paint(clean(text), shade), flush=True)
+        for who, text, shade in feed(step):
+            print(f"{color.paint(f'{who:<10}', color.AGENTS.get(who), bold=True)}{color.paint(clean(text), shade)}", flush=True)
+
+
+def readings(skills):
+    """(label, reading, status) from every approved skill that takes readings. Plain code, no model."""
+    return [(skill.LABELS[name], fact["reading"], fact["status"])
+            for skill in skills.values() if hasattr(skill, "look") for name, fact in skill.look().items()]
+
+
+def used(session, folder):
+    """What this chat has used so far, from the logs that are still there."""
+    done = [entry for entry in (stats.read(folder / number) for number in session.threads()) if entry["started"]]
+    return len(done), sum(entry["tokens"] for entry in done)
+
+
+def homelab(session, folder, skills):
+    """Lines of (text, color) for the status pane."""
+    lines = [(f"{label:<9} {reading}", color.STATUS[status]) for label, reading, status in readings(skills)]
+    requests, tokens = used(session, folder)
+    return lines + [("", None), (f"This chat {requests} request{'' if requests == 1 else 's'}, {tokens:,} tokens", None),
+                    (f"Checked   {datetime.now():%H:%M}", color.QUIET)]
+
+
+def status(session, folder, skills):
+    """Redraw the status pane after each answer, and every so often in between. Never ends."""
+    drawn, seen = 0.0, None
+    while True:
+        changed = session.file.stat().st_mtime if session.exists() else None
+        if changed != seen or time.monotonic() - drawn >= REFRESH:
+            text = "\n".join(color.paint(clean(line), shade) for line, shade in homelab(session, folder, skills))
+            print(f"\033[2J\033[H{text}", end="", flush=True)
+            drawn, seen = time.monotonic(), changed
+        time.sleep(1)
+
+
+def pane(session, folder, name):
+    if name == "homelab":
+        status(session, folder, approved.skills())
+    else:
+        activity(session, folder)

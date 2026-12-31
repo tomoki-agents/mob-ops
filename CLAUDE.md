@@ -8,7 +8,7 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 
 ## Where things stand
 
-- **Working:** `./mob-ops rental` opens a chat session in tmux, with a pane for each worker. `--close` shuts it, `--resume` brings it back, and `--ask "question"` gives one quick answer.
+- **Working:** `./mob-ops rental` opens a chat session in tmux with three panes: the chat, what the workers are doing, and how the homelab is. `--close` shuts it, `--resume` brings it back, and `--ask "question"` gives one quick answer.
 - **Install:** `./install.sh` makes `mob-ops` work from any folder, and in zsh turns on Tab for session names (a marked block in `~/.zshrc`). `./install.sh --remove` undoes both.
 - **What it can do:** a Mac check-up, explaining this project's own pages, and drafting a merge request from the current branch. All three only read, and the Critic checks them. The Navigator answers everything else by itself, in one model call, and code marks it as not checked. Ask it to explain something and it starts with the main point. All on Gemma 4, without the internet.
 - **Memory:** the Navigator gets a short note about the last 3 requests, never the whole chat. Workers get only the request, spelled out in full.
