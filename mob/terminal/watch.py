@@ -129,7 +129,9 @@ def describe(step):
         return []
     try:
         answer = json.loads(step["output"])
-        if step["who"] == "scout" and "bluf" in answer:
+        if step["who"] == "scout" and answer.get("covered") is False:
+            lines = [("  this page doesn't cover it", None)]
+        elif step["who"] == "scout" and "bluf" in answer:
             lines = [(f"\"{answer['bluf']}\"", None)] + [(f"  - {text}", None) for text in answer["points"]]
         elif step["who"] == "scout" and "headline" not in answer:
             lines = [(f"  {name.replace('_', ' ')}: {text}", None) for name, text in answer.items() if text]
@@ -157,7 +159,7 @@ class Totals:
             return [(f"{step['who']:<10} {used:>5} tokens  {step['seconds']:>5}s", color.AGENTS[step["who"]])]
         if step["what"] == "finished":
             result = step["result"]
-            good = "ok" if result in ("checked", "no recipe") else "watch" if result == "stopped by user" else "problem"
+            good = "ok" if result in ("checked", "answered", "no recipe") else "watch" if result == "stopped by user" else "problem"
             return [(f"TOTAL      {self.tokens:>5} tokens  {step.get('seconds', round(self.seconds, 2)):>5}s"
                      f"  ({self.calls} calls)", None), (f"result: {result}", color.STATUS[good])]
         return []

@@ -8,12 +8,12 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from mob.engine import loop, pages, stats, thread  # noqa: E402
+from mob.engine import chat, loop, pages, stats, thread  # noqa: E402
 from mob.terminal import watch  # noqa: E402
 from skills.explain import skill  # noqa: E402
 
 PLAN = {"meaning": "Explain it.", "recipe": "explain", "checks": ["guardrails"], "cannot": ""}
-DRAFT = {"bluf": "Strict rules for every agent.", "points": ["Money is read twice.", "Limits hold."],
+DRAFT = {"covered": True, "bluf": "Strict rules for every agent.", "points": ["Money is read twice.", "Limits hold."],
          "steps": ["It goes wrong", "It is blocked", "You are told"]}
 PAGE = "# Rules\n\nAt most 3 tries.\n\n```text\n# not a heading\n```\n\n## Always\n"
 
@@ -74,6 +74,13 @@ There's a diagram of this in report 0001.""")
         self.assertIn("not in the page: 99", self.prompts[2])
         self.assertTrue(message.endswith("here is a plain outline.\n\n- Rules\n- Always"))
         self.assertEqual(self.result()["result"], "outline only")
+
+    def test_a_page_that_does_not_cover_it_becomes_a_normal_question(self):
+        message = self.ask(PLAN, {"covered": False, "bluf": "", "points": [], "steps": []},
+                           {"kind": "answer", "answer": "It is a kind of model."})
+        self.assertEqual(message, f"It is a kind of model.\n\n{chat.NOT_CHECKED}")
+        self.assertEqual(self.result()["result"], "answered")
+        self.assertFalse((self.home / "reports").exists())
 
     def test_shape_of_a_draft(self):
         for change, problem in (({"points": ["one"]}, "2 to 5 points"), ({"steps": ["a", "b"]}, "3 to 7 steps"),

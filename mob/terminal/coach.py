@@ -10,10 +10,11 @@ STOPPED = {"blocked": "an agent stepped outside its job", "stopped": "it stopped
            "model error": "the model didn't answer", "unfinished": "it never finished"}
 RETRIED = {"numbers only": "it couldn't write a summary it trusted",
            "outline only": "it couldn't write a summary it trusted", "handed off, plain": "the handoff summary failed"}
-NAMES = {"checked": "Checked answers", "no recipe": "Not something it can do", "stopped by user": "Stopped by you",
+NAMES = {"checked": "Checked answers", "answered": "Answered from memory",
+         "no recipe": "Not something it can do", "stopped by user": "Stopped by you",
          "handed off": "Moved to a fresh session", "blocked": "Blocked", "stopped": "Stopped itself",
-         "model error": "Model didn't answer", "unfinished": "Never finished", "numbers only": "Plain numbers only", "outline only": "Plain headings only",
-         "handed off, plain": "Moved, without a summary"}
+         "model error": "Model didn't answer", "unfinished": "Never finished", "numbers only": "Plain numbers only",
+         "outline only": "Plain headings only", "handed off, plain": "Moved, without a summary"}
 
 
 def when(entry):
@@ -59,9 +60,10 @@ def report(home, now=None):
     lines = [f"{len(entries)} {'request' if len(entries) == 1 else 'requests'} since {day(entries[0])}", ""]
     lines += [f"- {NAMES.get(result, result)}: {count}" for result, count in results.most_common()]
     lines += ["", f"Tokens: {tokens:,} in all"]
-    if results["checked"]:
+    answers = results["checked"] + results["answered"]
+    if answers:
         # Everything counts, also the requests that led nowhere, so waste shows up here.
-        lines[-1] += f", or {round(tokens / results['checked']):,} for each checked answer"
+        lines[-1] += f", or {round(tokens / answers):,} for each answer"
     lines += ["", "Worst first:"]
     lines += [f"- {entry['id']}, {day(entry)}: {reason(entry)} ({entry['tokens']:,} tokens)"
               for entry in sorted(entries, key=rank)[:WORST]]

@@ -4,7 +4,8 @@ import re
 
 LINE = {"type": "string", "maxLength": 200}
 STEP = {"type": "string", "maxLength": 80}
-FORM = {"type": "object", "additionalProperties": False, "required": ["bluf", "points", "steps"], "properties": {
+FORM = {"type": "object", "additionalProperties": False, "required": ["covered", "bluf", "points", "steps"], "properties": {
+    "covered": {"type": "boolean"},
     "bluf": LINE, "points": {"type": "array", "items": LINE, "maxItems": 5},
     "steps": {"type": "array", "items": STEP, "maxItems": 7}}}
 
@@ -18,6 +19,7 @@ Rules:
 - Write for someone who has never seen the page. Short sentences, no jargon.
 
 Form:
+- covered: false if the page is not about what the user asks. Then leave the rest empty. Otherwise true.
 - bluf: the bottom line up front. One or two short sentences that answer the user's question.
 - points: 2 to 5 short sentences with what matters most for the question. Do not repeat the bluf.
 - steps: only if the page describes something that happens in order: 3 to 7 steps, a few words each.
@@ -36,6 +38,10 @@ or makes a plan sound finished."""
 
 def numbers(text):
     return set(re.findall(r"\d+(?:\.\d+)?", text.replace(",", "")))
+
+
+def covers(draft):
+    return draft["covered"]
 
 
 def texts(draft):
