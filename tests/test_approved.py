@@ -56,7 +56,7 @@ class ApprovedTest(unittest.TestCase):
     def test_an_approved_skill_can_be_picked(self):
         message = self.ask(
             self.load("mac_checkup", "plants"),
-            {"meaning": "", "recipe": "plants", "checks": [], "cannot": ""},
+            {"meaning": "", "same": False, "next": "plants", "checks": [], "cannot": "", "answer": ""},
             {"headline": "Your plants are fine.", "lines": [{"check": "soil", "text": "It is 41% wet."}], "missing": ""},
             {"verdicts": [{"line": n, "supported": True, "reason": ""} for n in (1, 2)]})
         self.assertEqual(message, "Your plants are fine.\n\n- Soil: It is 41% wet.")
@@ -66,13 +66,12 @@ class ApprovedTest(unittest.TestCase):
         found = self.load("mac_checkup")
         self.assertEqual(list(found), ["mac-checkup"])
         self.assertFalse({"skills.sneaky.skill", "skills.plants.skill"} & set(sys.modules))
-        message = self.ask(found, {"meaning": "", "recipe": "plants", "checks": [], "cannot": ""})
+        message = self.ask(found, {"meaning": "", "same": False, "next": "plants", "checks": [], "cannot": "", "answer": ""})
         self.assertIn("outside its job", message)
 
     def test_a_skill_that_was_not_picked_does_not_look(self):
         found = self.load("mac_checkup", "plants")
-        self.ask(found, {"meaning": "", "recipe": "none", "checks": [], "cannot": ""},
-                 {"kind": "answer", "answer": "Hello."})
+        self.ask(found, {"meaning": "", "same": False, "next": "answer", "checks": [], "cannot": "", "answer": "Hello."})
         self.assertEqual(found["plants"].looks, [])
 
     def test_a_bad_list_stops_with_a_reason(self):

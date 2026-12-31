@@ -66,7 +66,7 @@ def ask(prompt, form):
     try:
         reply = post("/api/chat", {
             "model": MODEL, "stream": False, "think": False, "format": form, "keep_alive": "5m",
-            "options": {"temperature": 0, "seed": 1, "num_ctx": 8192, "num_predict": 600},
+            "options": {"temperature": 0, "seed": 1, "num_ctx": 8192, "num_predict": 900},
             "messages": [{"role": "user", "content": prompt}]})
         return reply["message"]["content"], reply.get("prompt_eval_count", 0), reply.get("eval_count", 0)
     except (OSError, ValueError, KeyError) as exc:

@@ -1,35 +1,41 @@
-"""For questions that no skill fits: the model answers from what it learned in training. Nothing can check that,
+"""For the Navigator's own replies: it answers from what the model learned in training. Nothing can check that,
 so code always says so."""
 from datetime import datetime
 
-FORM = {"type": "object", "additionalProperties": False, "required": ["kind", "answer"], "properties": {
-    "kind": {"type": "string", "enum": ["answer", "cannot"]}, "answer": {"type": "string", "maxLength": 1500}}}
+ANSWER = {"type": "string", "maxLength": 2000}
+FORM = {"type": "object", "additionalProperties": False, "required": ["next", "answer"], "properties": {
+    "next": {"type": "string", "enum": ["answer", "cannot"]}, "answer": ANSWER}}
 NOT_CHECKED = "(From memory, not checked.)"
 REMEMBERED = 300    # characters of the answer kept for follow-ups
 
+STYLE = """For "cannot", one or two short, friendly sentences on what you can't do and,
+  if it helps, what the user could do instead. Never say that something was done.
+  For "answer", the reply itself, in plain words and only as long as it needs to be. If you are not sure, say so.
+  Never make up a source, a quote, or something about the user. Only when the user asks you to explain
+  something, start with one or two sentences that give the main point, then an empty line, "Short version:", and 2 to 5
+  lines that start with "- "."""
+
+
+def offers(skills):
+    listed = "\n".join(f"- {skill.OFFER}" for skill in skills.values())
+    return f"If the user asks what you can do, these also work when asked for directly:\n{listed}"
+
 
 def task(skills):
-    offers = "\n".join(f"- {skill.OFFER}" for skill in skills.values())
-    return f"""Your task: reply to the user's request yourself. No recipe fits it.
+    """For when a helper had nothing to offer after all."""
+    return f"""Your task: reply to the user's request yourself. No helper has anything on it.
 
-You run on the user's Mac, without the internet. In this reply you have no tools: you cannot open files, look anything
-up, see live information, or do anything on the Mac or elsewhere.
+You run on the user's Mac, without the internet. In this reply you cannot open files, look anything up, or do anything.
 
-If the user asks what you can do, these also work when asked for directly:
-{offers}
+{offers(skills)}
 
 Form:
-- kind: "answer" if you can help with words alone, such as facts, explanations, ideas, advice, writing, code, or small
-  talk. "cannot" if it needs live information, such as weather, news, or prices, or needs something to be done or
-  looked at.
-- answer: for "answer", the reply itself, in plain words and under 120 words, unless the user asks for more. If you are
-  not sure, say so. Never make up a source, a quote, or something about the user.
-  For "cannot", one or two short, friendly sentences on what you can't do and, if it helps, what the user could do
-  instead. Never say that something was done."""
+- next: "answer" if words alone can help. "cannot" if it needs live information, or something to be done or looked at.
+- answer: {STYLE}"""
 
 
-def given(asked, now=None):
-    return f"Today is {now or datetime.now():%A, %B %d, %Y}.\n\n{asked}"
+def given(before, request, now=None):
+    return f"Today is {now or datetime.now():%A, %B %d, %Y}.\n\n{before}The user's request:\n{request}"
 
 
 def clean(text):

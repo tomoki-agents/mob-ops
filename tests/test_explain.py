@@ -12,7 +12,7 @@ from mob.engine import chat, loop, pages, stats, thread  # noqa: E402
 from mob.terminal import watch  # noqa: E402
 from skills.explain import skill  # noqa: E402
 
-PLAN = {"meaning": "Explain it.", "recipe": "explain", "checks": ["guardrails"], "cannot": ""}
+PLAN = {"meaning": "Explain it.", "same": False, "next": "explain", "checks": ["guardrails"], "cannot": "", "answer": ""}
 DRAFT = {"covered": True, "bluf": "Strict rules for every agent.", "points": ["Money is read twice.", "Limits hold."],
          "steps": ["It goes wrong", "It is blocked", "You are told"]}
 PAGE = "# Rules\n\nAt most 3 tries.\n\n```text\n# not a heading\n```\n\n## Always\n"
@@ -77,7 +77,7 @@ There's a diagram of this in report 0001.""")
 
     def test_a_page_that_does_not_cover_it_becomes_a_normal_question(self):
         message = self.ask(PLAN, {"covered": False, "bluf": "", "points": [], "steps": []},
-                           {"kind": "answer", "answer": "It is a kind of model."})
+                           {"next": "answer", "answer": "It is a kind of model."})
         self.assertEqual(message, f"It is a kind of model.\n\n{chat.NOT_CHECKED}")
         self.assertEqual(self.result()["result"], "answered")
         self.assertFalse((self.home / "reports").exists())

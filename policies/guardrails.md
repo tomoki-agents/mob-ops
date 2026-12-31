@@ -9,7 +9,7 @@ These apply to every agent. If anything conflicts with this file, this file wins
 | | Navigator | Scout | Critic | Driver | Coach |
 |---|---|---|---|---|---|
 | Talk to the user | **Yes** | No | No | No | No |
-| Choose the lane, recipe, and workers | **Yes** | No | No | No | No |
+| Answer by itself, or choose the helper and lane | **Yes** | No | No | No | No |
 | See the original photo or file | No | **Yes** | **Yes** | Copy only | No |
 | See the Scout's reading of a photo or file | Yes | Own | **Never** | Approved facts | Finished requests |
 | See the Scout's draft summary | Yes | Own | Yes, to check it | Approved text | Finished requests |

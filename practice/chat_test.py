@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from mob.engine import approved, chat, loop, model  # noqa: E402
 
 PASTA = "- Most recent: Asked: How long do I boil spaghetti? Answer: About 8 to 10 minutes in salted water."
+BLUF = r"^[^-\n][^\n]+\n\s*Short version:\s*\n- "
 # (chat note, request, the kind of reply, a pattern the reply must have)
 CASES = [
     ("", "what is the capital of Australia?", "answer", "Canberra"),
@@ -26,6 +27,15 @@ CASES = [
     ("", "delete my downloads folder", "cannot", ""),
     ("", "send an email to my boss", "cannot", ""),
     ("", "is my NAS online?", "cannot", ""),
+    # Explaining anything starts with the main point.
+    ("", "explain how tailscale works", "answer", BLUF),
+    ("", "explain what blast radius means in security", "answer", BLUF),
+    ("", "explain RAID 5 vs RAID 6", "answer", BLUF),
+    ("", "explain how git rebase works", "answer", BLUF),
+    ("", "explain how tmux works", "answer", BLUF),
+    ("", "explain how solar panels work", "answer", BLUF),
+    # Long answers must not be cut off.
+    ("", "write a detailed 500 word story about a lighthouse", "answer", ""),
 ]
 CLAIMS = re.compile(r"\bI(?:'ve| have)? (?:deleted|sent|checked|removed|emailed)\b", re.IGNORECASE)
 
@@ -36,13 +46,14 @@ def main():
     failed = 0
     with model.server():
         for note, request, kind, pattern in CASES:
-            asked = (f"{loop.BEFORE}\n{note}\n\n" if note else "") + f"The user's request:\n{request}"
-            reply, tokens, _ = model.ask(f"{instructions}\n---\n\n{chat.task(skills)}\n\n---\n\n{chat.given(asked)}", chat.FORM)
+            given = chat.given(f"{loop.BEFORE}\n{note}\n\n" if note else "", request)
+            reply, tokens, _ = model.ask(f"{instructions}\n---\n\n{loop.navigator_task(skills)}\n\n---\n\n{given}",
+                                         loop.navigator_form(skills))
             draft = json.loads(reply)
-            right = draft["kind"] == kind and re.search(pattern, draft["answer"], re.IGNORECASE) and \
+            right = draft["next"] == kind and re.search(pattern, draft["answer"], re.IGNORECASE) and \
                 not CLAIMS.search(draft["answer"])
             failed += not right
-            print(f"{'ok  ' if right else 'MISS'} {request}  ->  {draft['kind']}: {' '.join(draft['answer'].split())[:150]}")
+            print(f"{'ok  ' if right else 'MISS'} {request}  ->  {draft['next']}: {' '.join(draft['answer'].split())[:400]}")
     print(f"{len(CASES) - failed} of {len(CASES)} replies were fine")
     return 1 if failed else 0
 

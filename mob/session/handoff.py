@@ -17,7 +17,7 @@ def task(skills):
 
 Rules:
 - Use only what is below. Copy numbers exactly. Do not guess or add advice.
-- Keep anything the user would have to repeat if it were lost.
+- Keep anything the user would have to repeat if it were lost: goals, decisions, days and dates, and open questions.
 - Leave out small talk and repeated checks.
 
 Form:

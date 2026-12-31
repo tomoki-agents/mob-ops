@@ -1,6 +1,6 @@
 # Handoff: pick up here
 
-**BLUF:** We are building a private home agent on one Mac: you chat with one smart Navigator, and it hands work to others only when needed. The basics work. Next we make it leaner, then let it do its first real job.
+**BLUF:** We are building a private home agent on one Mac: you chat with one smart Navigator, and it hands work to others only when needed. It answers by itself in one step. Next we make the skills leaner, then let it do its first real job.
 
 Written 2026-12-30 for a new Claude Code session. Git and the code win if they disagree with this page.
 
@@ -19,7 +19,7 @@ Written 2026-12-30 for a new Claude Code session. Git and the code win if they d
 
 ## Where we are going
 
-Today every message goes through a menu of skills. Each new skill made that menu longer, slower, and less accurate. The user wants no bloat: no pile of skills and markdown. So the Navigator should just talk, and delegate only when it must.
+The Navigator just talks, and delegates only when it must. The user wants no bloat: no pile of skills and markdown.
 
 ```mermaid
 flowchart TD
@@ -33,7 +33,7 @@ flowchart TD
 
 **Rules that keep it lean**
 
-1. **A few general tools, not many skills.** One "read a file" tool replaces the whole `explain` skill.
+1. **A few general tools, not many skills.** One "read a file" tool can serve every page and folder.
 2. **A skill must earn its place:** only for a job with the user's own rules, such as the merge request format. It loads only when used.
 3. **Code sets the limits.** The Navigator decides who does what. Code decides which files and commands are allowed.
 4. **Remove as we go.** A slice that replaces something also deletes the old code.
@@ -44,26 +44,14 @@ One branch and one PR per slice, straight into `main`. The scenarios are proposa
 
 | # | Slice | Why |
 |---|---|---|
-| 1 | The Navigator answers normal questions itself, in one call | Faster, and the base for the rest |
+| 1 | Done: the Navigator answers normal questions itself, in one call | Faster, and the base for the rest |
 | 2 | It hands the Mac check to the Scout as a tool | First real delegation. Replaces a skill |
-| 3 | One tool to read a file, in approved folders only | Replaces `explain`, and most of `mob/engine/pages.py` |
+| 3 | Explain any file in approved folders, not only this project's pages | The user likes `explain` and its main-point-first layout, so widen it |
 | 4 | The Critic checks only when a mistake would matter | Fewer calls for simple questions |
 | 5 | Remember more of a normal chat, and suggest `/roll` when it gets full | It now knows only the last 3 requests |
-| 6 | First change: file a made-up receipt into a test folder, after a yes | The Driver's first real job |
+| 6 | First change: file a made-up receipt into a test folder, after a yes | The Driver's first real job. Needs the safety gate first: code checks the folder, how much changes, and whether it can be undone |
 
-**Slice 1**
-
-```gherkin
-Scenario: A normal question takes one step
-  Given I am chatting with the Navigator
-  When I run mob-ops --ask "question"
-  Then it answers in one model call
-  And it hands off only when it needs real data
-```
-
-**The risk:** small local models are less steady when they choose freely. Try slice 1 against the numbers below before replacing anything. If it does worse, keep the menu and tell the user.
-
-**Later:** real receipts and the NAS, a phone chat page over Tailscale, a morning homelab note, Reolink cameras, a second model for the Critic, Coach suggestions, and `--roll`.
+**Later:** real receipts and the NAS, a phone chat page over Tailscale, a morning homelab note, Reolink cameras, Qwen4 as a second reader for money and risky changes (each answers alone and code compares; they do not chat), Coach suggestions, and `--roll`.
 
 ## Numbers to beat
 
@@ -71,10 +59,10 @@ Gemma 4, 2026-12-30. Run the scripts in `practice/` to compare.
 
 | | Today |
 |---|---|
-| Normal question | 2 model calls, about 1,500 tokens |
-| "How is my disk?" | 3 model calls, about 1,800 tokens |
-| Picks the right job (`follow_up_test.py`) | 35 of 37 |
-| Normal questions (`chat_test.py`) | 12 of 12 |
+| Normal question | 1 model call, about 1,100 tokens |
+| "How is my disk?" | 3 model calls, about 2,200 tokens (1,800 with the old menu) |
+| Picks the right job (`follow_up_test.py`) | 52 of 55 (36 of the 37 older cases; the old menu got 35) |
+| Normal questions (`chat_test.py`) | 19 of 19 |
 | Critic, explain, merge request checks | 8 of 8 each |
 
 ## What works today
@@ -87,7 +75,7 @@ Gemma 4, 2026-12-30. Run the scripts in `practice/` to compare.
 | `--coach` | Totals and the worst requests. Only the numbers so far |
 | `--clean-up` | Deletes what was not used in 3 days, after a yes, and keeps the numbers |
 
-Three skills, and all of them only read: Mac check-up, explain, and merge request. Anything else is answered from the model's memory and marked as not checked.
+Three skills, and all of them only read: Mac check-up, explain, and merge request. The Navigator answers anything else by itself, marked as not checked.
 
 ## How we work
 
@@ -100,6 +88,8 @@ Three skills, and all of them only read: Mac check-up, explain, and merge reques
 
 ## Things we learned the hard way
 
+- **The role page is shared.** Shortening the Navigator's page once made `/roll` forget a date. Put a rule in the task that needs it.
+- **Let the model spot a follow-up, and let code look up what it was about.** Rewording alone never fixed "is that normal?".
 - **Prompt fixes can backfire.** Rerun the real-model checks listed in [CLAUDE.md](CLAUDE.md) after changing one. If rewording only moves the mistakes around, change the structure instead.
 - **Models invent proof as well as facts.** Let code check every number, and do all counting and copying.
 - **The Critic misses things too.** It uses the same model as the Scout, so it can share its blind spots.
@@ -110,6 +100,6 @@ Three skills, and all of them only read: Mac check-up, explain, and merge reques
 
 ## Known rough edges
 
-- "One more time please" checks everything instead of only the last thing.
-- "What does the critic do?" opens the design page, so the answer mixes in plans that are not built.
+- "Check everything again" checks only the last thing, and "thanks, that's great" can trigger another check.
+- "What does the critic do?" opens the wrong page, so the answer can be off.
 - In the plan check after `/roll`, a reply starting with "no", such as "no problem", counts as a correction.

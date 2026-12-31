@@ -26,10 +26,9 @@ LOOK_FIRST = False
 
 # Wording for the Navigator.
 MENU = """explains one page about this project, mob-ops, in plain words. Only for questions about mob-ops itself:
-  how the mob, its roles, rules, skills, or plans work. Not for explaining anything else. The pages are its checks: overview (what works today: commands,
+  how the mob, its roles, rules, skills, or plans work. Explain every other topic yourself. The pages are its checks: overview (what works today: commands,
   sessions, clean-up, folders), next-steps, design (the whole plan), guardrails (safety rules), mac-checkup-skill and explain-skill (what
-  each skill does), and one page for each role and for the model tests.
-  It cannot open anything else."""
+  each skill does), and one page for each role and for the model tests."""
 HINT = "For explain, pick the one page that fits best."
 TOPICS = "how mob-ops works"
 OFFER = "explain how mob-ops works"
