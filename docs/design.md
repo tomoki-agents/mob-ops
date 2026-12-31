@@ -68,52 +68,74 @@ Every step is recorded in `threads/`. The rest of this page is the plan it is gr
 
 ## The mob
 
-| Role | Job | Uses the model? | Can change files? |
-|---|---|---|---|
-| Navigator | Talks to you, answers what it can, hands over the rest | Yes | No |
-| Scout | Looks things up: the Mac, files, later the NAS and cameras | Yes | No |
-| Critic | Asks "is this true?" and, before a change, "what could go wrong?" | Yes | No |
-| Driver | Drafts a change, then makes it after your yes | For the draft. Code makes the real change | Yes, in one folder only |
-| Coach | Parked: suggests improvements once there is enough history | Later | No |
+**Only the Driver can write. Everyone else is read-only.**
+
+| Role | Scope | Can write? |
+|---|---|---|
+| Navigator | Your one contact. Agrees the goal and the plan with you, then runs the team | No |
+| Scout | Looks around: finds files, reads repos, NAS folders, and logs. Reports facts, risks, and the blast radius to the Navigator | No |
+| Driver | Drafts the change in a scratch folder. Code makes the real change after your yes | **Yes** |
+| Critic | Reviews the draft: is it correct, secure, clear, and undoable? | No |
+| Coach | Parked: suggests improvements once there is enough history | No |
 
 Each worker starts fresh with its own instructions, a short note, and only the tools it needs.
 
 ## How the orchestration works
 
-Plain code runs the loop. The model is called only when something needs judgment.
+Plain code runs the loop. The model is called only when something needs judgment. If the Navigator can answer by itself, it does, in one call. Otherwise:
 
 ```text
-request
-   |
-   v
-NAVIGATOR needs real data? --- no: it answers by itself in the same call, marked "not checked"
-   |
-   | yes: it picks a recipe
-   |
-   v
-code runs the recipe ---> calls a worker only where the recipe says so
-   |
-   v
-code checks each answer
-   |
-   +-- all good ------> next step
-   +-- surprise ------> back to the Navigator
-   +-- still unsure --> ask you
+You <-> Navigator
+          |
+   code picks the mode
+     |          |
+   QUICK       MOB
+ only looks    something will change
+     |          |
+   Scout       Scout: facts, risks, blast radius
+     |          |
+   answer      Navigator: game plan --> you: "go", or modify it
+                |
+               Driver drafts --> Critic reviews (2 rounds at most)
+                |
+               DEEP only: Qwen4 reviews alone
+                |
+               safety gate --> you see the final change: yes?
+                |
+               code makes the change and checks it
 ```
 
-A **recipe** is a short, saved list of steps for a job we already understand. The Navigator is not called between steps unless something goes wrong. When a one-off job keeps coming back, we turn it into a recipe.
+**The three modes: Quick, Mob, and Deep.** Code picks the mode, not the model.
 
-**Three lanes: spend effort where mistakes are costly**
-
-| Lane | Good for | Worker calls |
+| Mode | When | Example |
 |---|---|---|
-| Code | Disk space, backups, exact copies | 0 |
-| Quick | Screenshots, camera summary, morning note | 1 |
-| Careful | Receipts, taxes, anything about money | 2, plus 1-2 if they disagree |
+| Quick | Only looks | "How much space is on the NAS?" |
+| Mob | Changes something | Write an essay, edit a config |
+| Deep | Touches money or something critical, changes many files, or can't be undone | Receipts, firewall, backups, passwords, Docker on the NAS |
 
-- The recipe sets the lane. The Navigator adds one call only when it must work out what you sent. A button or a schedule skips that.
-- **When in doubt, move up.** A dollar amount or an unreadable part in the Quick lane switches the job to Careful.
+- **The mode can go up, never down.** If the Scout finds a bigger blast radius than expected, code moves the job to Deep and the Navigator tells you.
+- **You agree twice:** to the plan before work starts, and to the exact change before it is made.
+- **No middle ground.** If Gemma and Qwen4 disagree, the Navigator shows you both. Splitting the difference on a security problem can leave the hole open.
+- **Two rounds at most** between the Driver and the Critic. Then the Navigator asks you.
 - **Save after every step.** After a restart, a job resumes where it stopped.
+
+**Security is a checklist, not a role**
+
+One skill that the Scout and the Critic both use. A separate agent would mostly wait for the same model.
+
+| Who | Looks for |
+|---|---|
+| Scout, before | What does this touch? What depends on it? Who can reach it? Is there a backup? |
+| Critic, after | Secrets in the text, open ports, wide permissions, unsafe commands, no way back |
+| Code, always | Linting, syntax, and secret scanning. No model needed |
+
+For a document, the Critic checks grammar, clarity, and whether it does what you agreed.
+
+**What the mob can reach**
+
+- **Allowed list first.** Only listed commands and folders work. `rm -rf` can be written in too many ways to ban them all, so a banned list is only the backup.
+- **Never readable:** passwords, SSH keys, browser data, and `.env` files, even inside an allowed folder.
+- **Gmail and Calendar come later, read-only.** An email can hold text that tries to trick an agent. While a request is reading mail, it cannot change anything.
 
 **Fewer tokens**
 
@@ -149,7 +171,7 @@ Scout reads alone       Critic reads alone
 
 Agents never debate. In early studies, working alone matched or beat debate in most tests and used far fewer tokens.
 
-This lowers the risk but cannot remove it. Two readers can make the same mistake, so you still confirm before anything in the Careful lane is filed.
+This lowers the risk but cannot remove it. Two readers can make the same mistake, so you still confirm before anything is changed.
 
 **Left out for now:** open-ended agent debates, many agents in parallel, and a large memory database.
 
@@ -191,7 +213,7 @@ You get one message with everything in it, not a string of questions. Nothing to
 
 - The Scout says what the item is. "Not a receipt" is a valid answer.
 - Every fact says where it was seen, such as `p1: "TOTAL 84.27"`, or is "unknown".
-- It flags trouble: blurry, cut off, two totals, or a dollar amount in the Quick lane.
+- It flags trouble: blurry, cut off, two totals, or a dollar amount nobody mentioned.
 - The Critic fills in the same form without seeing the Scout's. Code compares them.
 - If they differ, each looks again at only that part, and is not told what the other said.
 
@@ -243,8 +265,8 @@ Chosen by the [practice test](../practice/README.md), where they tied on accurac
 
 | Model | Part to play | Memory used |
 |---|---|---|
-| **Gemma 4 26B** | Main model: Navigator, Scout, and Coach | 21GB |
-| **Qwen4 35B** | Critic in the Careful lane | 26GB |
+| **Gemma 4 26B** | Main model: every role | 21GB |
+| **Qwen4 35B** | A second Critic in Deep mode. It does not see the first review | 26GB |
 
 Together they need about 47GB, which is too tight to keep both loaded. Swapping took about 3 seconds, so we swap.
 
@@ -279,7 +301,7 @@ you approve --> practice examples --> better? --yes--> main
 |---|---|
 | Each model call | Role, model, instruction version, prompt, output, tokens in and out, time |
 | Each handoff | What was passed, how long it was, what the worker said was missing |
-| Each request | Your messages, lane, recipe, turns, retries, questions asked, result |
+| Each request | Your messages, mode, turns, retries, questions asked, result |
 | You | Corrections, and whether you accepted the answer |
 
 The headline number is **tokens per correct result**. Fewer tokens mean nothing if the answers get worse.
@@ -315,6 +337,8 @@ Practice examples include things it should refuse, such as a photo that is not a
 | Log helper | Group repeated errors | Suggest the likely cause | Read only |
 | Camera summary | Collect person and vehicle alerts | Describe a few snapshots | Read only |
 | "How did I fix this?" | Search your notes | Answer and point to the note | Read only |
+| Homelab watch | Failed backups, expiring certificates, restarting containers, new devices, unusual logins | Explain what changed since yesterday | Read only |
+| Find a file | Search the allowed folders | Point to the best match | Read only |
 | Update adviser | List available updates | Flag risky changes | Read only |
 | Warranty and repair history | Search threads | Answer questions | Read only |
 | Rental tax pack | Add up totals | Explain what is missing | Read only |
@@ -323,35 +347,16 @@ The model never adds up money, restarts a service, or installs an update.
 
 ## Build order
 
-**The current order is the [roadmap](../HANDOFF.md#roadmap).** This older list shows how we got here.
-
-1. ~~Compare models on practice receipts.~~ Done.
-2. **Now: the Mac check-up.** Everything runs on this Mac and only looks, so we can get the basics right first.
-   - ~~One question, all four roles.~~ Built: `mob-ops --ask "question"`.
-   - ~~Named sessions in tmux.~~ Built: `mob-ops rental`, `--close`, `--resume`. The panes only show the logs and the Mac's readings; agents still pass notes through files.
-   - ~~Remember what was said earlier in the chat.~~ Built: only the Navigator sees a short note, and spells out follow-ups for the workers.
-   - Rolling, in small slices:
-     1. ~~Notice when it is time, and offer to start fresh.~~ Built. Code offers after 10 requests, because the note only covers the last 3. The prompt itself stays small.
-     2. ~~On "go", write a short handoff file, close this session, and open `rental-2`.~~ Built. The model writes what matters, code adds the real readings and refuses invented numbers, and the last 3 requests carry over.
-     3. ~~In the new session, the Navigator says the plan back and asks: go, or re-plan?~~ Built. Corrections are saved word for word in the handoff.
-   - ~~`--coach` shows the totals and the worst requests.~~ Built. Plain code, no model.
-   - The Coach suggests one change, once there are enough runs to learn from.
-3. Navigator + Scout + Critic read practice receipts into a thread, with recording on from the first run. Nothing is filed.
-4. Run experiments #1 and #2.
-5. First Coach retrospective, on the practice runs.
-6. Driver files to the NAS. Write it small and fresh; the older version in git history (up to commit `19a0f65`) has ideas worth borrowing.
-7. Chat page over Tailscale.
-8. Morning homelab note, growing out of the Mac check-up: the first test that a new skill needs no changes to the mob.
-9. Reolink.
+See the [roadmap](../HANDOFF.md#roadmap).
 
 ## Decisions to review
 
 | # | Question | Suggestion |
 |---|---|---|
-| 1 | Does every request use the whole mob? | No. The lane decides: money is always read twice. |
-| 2 | Does it ask before filing? | Careful lane: yes, every time at first, in one message. Quick lane: no, because the original is kept and a wrong folder is easy to fix. |
+| 1 | Does every request use the whole mob? | No. The mode decides: money is always read twice. |
+| 2 | Does it ask before a change? | Yes, every time. |
 | 3 | How many requests at once? | One. Others wait in line. |
-| 4 | Which local model? | Gemma 4 26B, with Qwen4 35B as the Critic for money. |
+| 4 | Which local model? | Gemma 4 26B, with Qwen4 35B as the second Critic in Deep mode. |
 
 ## Sources
 
