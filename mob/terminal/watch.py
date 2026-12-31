@@ -131,6 +131,8 @@ def describe(step):
         answer = json.loads(step["output"])
         if step["who"] == "scout" and "bluf" in answer:
             lines = [(f"\"{answer['bluf']}\"", None)] + [(f"  - {text}", None) for text in answer["points"]]
+        elif step["who"] == "scout" and "headline" not in answer:
+            lines = [(f"  {name.replace('_', ' ')}: {text}", None) for name, text in answer.items() if text]
         elif step["who"] == "scout":
             lines = [(f"\"{answer['headline']}\"", None)] + [(f"  - {line['text']}", None) for line in answer["lines"]]
         else:

@@ -2,3 +2,4 @@
 # Not listed means not loaded. Only the user approves changes, through GitHub.
 mac_checkup
 explain
+merge_request

@@ -207,7 +207,7 @@ skills/mac_checkup/
   skill.py     the code that looks, and the wording the mob needs
 ```
 
-A skill either takes readings (`look`) or opens a page (`read`). A page gets a BLUF, a short version, and a diagram if it describes steps. The model lists the steps and code draws the diagram.
+A skill either takes readings (`look`) or opens a page (`read`). A page gets a BLUF, a short version, and a diagram if it describes steps. The model lists the steps and code draws the diagram. A skill can bring its own `writer.py` for another layout, as the merge request does.
 
 To add one, make its folder, copy the [template](../skills/template.md) to `skill.md`, then add its name to the [approved list](../policies/approved-skills.txt). A folder that is not listed never runs.
 
