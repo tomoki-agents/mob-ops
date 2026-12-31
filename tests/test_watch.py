@@ -40,6 +40,11 @@ class WatchTest(unittest.TestCase):
                                              ("", "done in 1.5s", color.QUIET)])
         self.assertEqual(watch.feed({**SCOUT, "who": "navigator", "output": "{}"}), [("navigator", "done in 1.5s", color.QUIET)])
         self.assertEqual(watch.feed({"who": "user", "what": "asked", "text": "hi"}), [])
+        for who, output, line in (("driver", {"text": "Two words.", "unknown": []}, "  wrote a draft of 2 words"),
+                                  ("critic", {"problems": []}, "  found no mistakes"), ("critic", {"problems": ["Too long."]}, "  Too long.")):
+            self.assertEqual(watch.feed({**SCOUT, "who": who, "output": json.dumps(output)})[0][:2], (who, line))
+        saved = {"who": "driver", "what": "tool", "tool": "save_draft", "file": "homelab/drafts/cats.md"}
+        self.assertEqual(watch.feed(saved)[0][1], "saved homelab/drafts/cats.md")
         end = {"who": "code", "what": "finished", "result": "blocked", "calls": 1, "tokens": 1240}
         self.assertEqual(watch.feed({**end, "seconds": 4}), [("done", "blocked  (1,240 tokens, 1 call, 4s)", color.STATUS["problem"])])
         self.assertEqual(watch.feed(end)[0][1], "blocked  (1,240 tokens, 1 call)")     # stopped by the user: no time

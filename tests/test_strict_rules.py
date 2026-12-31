@@ -22,7 +22,7 @@ from skills.merge_request import skill as merge_request  # noqa: E402
 
 # Which files may do what. A new file, or a new power for an old one, must be added here on purpose.
 RUNS = {"mob/harness/model.py", "mob/harness/watch.py", "skills/mac_checkup/skill.py", "skills/merge_request/skill.py"}
-WRITES = {"mob/harness/fresh_session.py", "mob/harness/session.py", "mob/harness/stats.py", "mob/harness/thread.py"}
+WRITES = {"mob/harness/drafts.py", "mob/harness/fresh_session.py", "mob/harness/session.py", "mob/harness/stats.py", "mob/harness/thread.py"}
 DELETES = {"mob/harness/cleanup.py"}
 NETWORK = {"mob/harness/model.py"}
 PROGRAMS = {"/usr/sbin/sysctl", "/usr/bin/memory_pressure"}
@@ -226,6 +226,10 @@ class RolesTest(unittest.TestCase):
     def test_the_approved_folders_are_what_the_user_agreed_to(self):
         lines = (ROOT / "policies" / "approved-folders.txt").read_text().splitlines()
         self.assertEqual([line for line in lines if line and not line.startswith("#")], ["~/homelab"])
+
+    def test_the_one_folder_for_changes_is_what_the_user_agreed_to(self):
+        lines = (ROOT / "policies" / "write-folder.txt").read_text().splitlines()
+        self.assertEqual([line for line in lines if line and not line.startswith("#")], ["~/homelab/drafts"])
 
     def test_the_approved_list_is_what_the_user_agreed_to(self):
         self.assertEqual(set(approved.skills()), {"mac-checkup", "explain", "merge-request", "files"})

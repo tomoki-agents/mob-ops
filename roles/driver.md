@@ -14,6 +14,6 @@
 
 **Stops when:** the plan is unclear, something is already there, or a check fails. It does not improvise.
 
-**Today** it writes drafts in the chat, after the user agreed to the plan, and saves reports in `reports/`. The scratch folder, the safety gate, and real changes are not built yet.
+**Today** it writes drafts in the chat, after the user agreed to the plan, and saves reports in `reports/`. After the user's yes, plain code saves a finished draft as one new file in the approved folder. Other changes are not built yet.
 
 Follows [guardrails](../policies/guardrails.md) and [how we talk to the user](../policies/talking-to-you.md).

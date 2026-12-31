@@ -125,12 +125,16 @@ def describe(step):
     if what == "tool" and "page" in step:
         return [(f"  opened the {step['page']} page", None)]
     if what == "tool":
-        return [(f"saved reports/{step['file']}", None)]
+        return [(f"saved {'' if step.get('tool') == 'save_draft' else 'reports/'}{step['file']}", None)]
     if what != "model call":
         return []
     try:
         answer = json.loads(step["output"])
-        if step["who"] == "scout" and answer.get("covered") is False:
+        if step["who"] == "driver":     # The draft itself is in the chat.
+            lines = [(f"  wrote a draft of {len(answer['text'].split())} words", None)]
+        elif step["who"] == "critic" and "problems" in answer:
+            lines = [(f"  {text}", status["watch"]) for text in answer["problems"]] or [("  found no mistakes", status["ok"])]
+        elif step["who"] == "scout" and answer.get("covered") is False:
             lines = [("  this page doesn't cover it", None)]
         elif step["who"] == "scout" and "bluf" in answer:
             lines = [(f"\"{answer['bluf']}\"", None)] + [(f"  - {text}", None) for text in answer["points"]]
@@ -150,7 +154,7 @@ def feed(step):
     """The activity lines for one step: who did it, then what. Ends each request with one line of totals."""
     who, lines = step["who"], []
     if step["what"] == "finished":
-        good = "ok" if step["result"] in ("checked", "answered", "no recipe", "needs a plan") else \
+        good = "ok" if step["result"] in ("checked", "answered", "no recipe", "needs a plan", "saved") else \
             "watch" if step["result"] == "stopped by user" else "problem"
         spent = [f"{step['tokens']:,} tokens", f"{step['calls']} call{'' if step['calls'] == 1 else 's'}"]
         spent += [f"{step['seconds']}s"] if "seconds" in step else []
