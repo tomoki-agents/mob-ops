@@ -1,15 +1,15 @@
 # Handoff: pick up here
 
-**BLUF:** We are building a private home agent on one Mac: you chat with one smart Navigator, and it hands work to others only when needed. It answers by itself in one step. It can ask several helpers at once, and big jobs start with a game plan. It can save a finished draft as a new file, after a yes. Next is remembering more of a chat.
+**BLUF:** A private home agent on one Mac: you chat with one smart Navigator, and it hands work to others only when needed. The roadmap is done. **Now we use it instead of adding to it.**
 
-Written 2026-12-30 for a new Claude Code session. Git and the code win if they disagree with this page.
+Written 2026-12-31 for a new Claude Code session. Git and the code win if they disagree with this page.
 
 ## Start like this
 
 1. Read this page, then [CLAUDE.md](CLAUDE.md) and [guardrails](policies/guardrails.md). Open [the design](docs/design.md) only for the part you need.
 2. Run `git status` and `git branch -a`. If a branch or PR is not in `main` yet, ask the user about it first.
 3. Run the tests: `python3 -m unittest discover -s tests`
-4. Say in a few lines where things stand, then propose the first open slice below. Wait for a yes before writing code.
+4. Say in a few lines where things stand, then ask what annoyed the user or was missing. Do not propose a new feature first. Wait for a yes before writing code.
 
 ## What we are trying to achieve
 
@@ -43,27 +43,13 @@ flowchart TD
 
 ## Roadmap
 
-One branch and one PR per slice, straight into `main`. The scenarios are proposals: agree on each with the user first.
+**Paused on 2026-12-31, on purpose.** It grew faster than it was used. The next step is a week of real use.
 
-| # | Slice | Why |
-|---|---|---|
-| 1 | Done: the Navigator answers normal questions itself, in one call | Faster, and the base for the rest |
-| 2 | Done: simple facts, such as disk space, come straight from code in one model call | Faster, and a model can't get them wrong |
-| 3 | Done: the Scout can find and read files in approved folders | Covers "where is that file?" and lets `explain` work on any page. Never passwords or keys |
-| 4 | Done: the Navigator asks up to three helpers in one message, says who and why, and gives one answer | You can ask for two things at once and follow what the mob is doing |
-| 5 | Done: code decides if a job is big, from action words, critical things, and how many parts. It says why and stops | No model needed, and it can be tested. It can go up, never down |
-| 6 | Done: a big job starts with a game plan of at most 5 slices. Each "go" does one, with drafts in the chat | You and the Navigator agree on the scope before any work |
-| 7 | Done: "save it" saves a finished draft as a new file, after the safety gate and your yes | The first real change, and the smallest one |
-| 8 | Done: the Critic marks problems as serious or small, and the activity pane shows what code refused. Qwen4 waits for receipts | A test came first: Qwen4 found nothing serious that Gemma missed |
-| 9 | Done: a finished draft can still be changed in plain words, and the new version saved | Without it, "make it shorter" knew nothing about the draft |
-| 10 | Done: the Navigator remembers older parts of a chat when a question needs them, and offers `/roll` when the chat gets full | Code finds them by the words in the question, so it costs no model call |
-| 11 | Done: "how much space is left on my NAS?" comes straight from code, and shows in the homelab pane | The first look at the NAS. It sees the size only, never a file |
-| 12 | Done: "will 2 TB fit?" gets a yes or no, and code does the math | It took 4 model calls, and ended in plain numbers |
-| 13 | Find and read files on the NAS, only in folders the user approves | Backup plans have many "[fill in]" gaps without it |
+1. The user writes down one line when something annoys them or is missing.
+2. Fix the top annoyance.
+3. Remove what was never used. Unproven so far: the NAS space, "will it fit?", saving and changing drafts, and the merge request skill.
 
-The full plan for the modes and roles is in [the design](docs/design.md#how-the-orchestration-works).
-
-**Later:** real receipts, a phone chat page over Tailscale, a morning homelab note, Reolink cameras, Gmail and Calendar (read-only), Coach suggestions, and `--roll`.
+Build a new feature only when it was needed at least twice. One branch and one PR per slice, straight into `main`. The ideas are in [the design](docs/design.md#later).
 
 ## Numbers to beat
 
@@ -135,7 +121,9 @@ Five skills, and all of them only read: Mac check-up, NAS space, files, explain,
 - A search in a plan passes on only the 2 best files, and the start of each. "Summarize all my docs" covers just those.
 - Big jobs are spotted by English words in [size.py](mob/domain/size.py). An unusual wording can slip through. The safety gate does not rely on it.
 - Counting files (more than 5) waits for the first job that works on several files. The Scout reads one file per request.
-- A number from your own question, such as the 50 in "will a 50 GB game fit?", counts as invented in the first draft, so it costs one more try.
+- A number from your own question counts as invented in a draft. "Will 50 GB fit?" avoids that, because code does the math, but two sizes at once or "if I delete ..." may end in plain numbers.
+- After a NAS question, "is there space for a 50 GB game?" checks the NAS, not the Mac.
+- Remembering an old part of the chat goes by its words, not its meaning.
 - "Where is the talking to you page?" explains the page instead of saying where it is, because `explain` takes questions about mob-ops.
 - "What does the critic do?" opens the wrong page, so the answer can be off.
 - In the plan check after `/roll`, a reply starting with "no", such as "no problem", counts as a correction.
