@@ -15,10 +15,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from mob import color  # noqa: E402
-from mob.engine import request  # noqa: E402
-from mob.session import session  # noqa: E402
-from mob.terminal import watch  # noqa: E402
+from mob.harness import color, request, session, watch  # noqa: E402
 
 SCOUT = {"who": "scout", "what": "model call", "seconds": 1.5, "tokens_in": 100, "tokens_out": 20,
          "output": json.dumps({"headline": "Fine.", "lines": [{"check": "disk", "text": "Lots free."}], "missing": ""})}

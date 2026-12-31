@@ -13,9 +13,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from mob.engine import stats, thread  # noqa: E402
-from mob.session import session  # noqa: E402
-from mob.terminal import cleanup  # noqa: E402
+from mob.harness import cleanup, session, stats, thread  # noqa: E402
 
 DAY = 24 * 60 * 60
 

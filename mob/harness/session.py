@@ -5,8 +5,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from .. import color
-from ..engine import model, request, thread
+from ..orchestration.handoff import NOTHING
+from . import color, model, request, thread
 
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,29}")
 REMEMBERED = 3  # how many past requests the Navigator is told about
@@ -173,13 +173,13 @@ def offer(session):
 
 def reply_to_plan(session, reply):
     """Handle go, re-plan, or a correction. Returns False if the user just asked something else."""
-    from . import handoff  # Here, because handoff also needs this file.
+    from . import fresh_session  # Here, because it also needs this file.
     change = CHANGE.fullmatch(reply)
     if session.waiting() == ("plan", "change"):
         correction = reply
     elif reply.lower().strip(".! ") in GO:
-        draft = handoff.load(session)["draft"]
-        if draft and draft["next"] != handoff.NOTHING:
+        draft = fresh_session.load(session)["draft"]
+        if draft and draft["next"] != NOTHING:
             answer(session, draft["next"], said=reply)
         else:
             session.add("you", reply)
@@ -196,7 +196,7 @@ def reply_to_plan(session, reply):
         return True
     print(color.paint("      (changing the plan)", color.QUIET), flush=True)
     try:
-        tell(session, handoff.correct(session, correction, progress))
+        tell(session, fresh_session.correct(session, correction, progress))
         session.add("plan", "check")
     except (KeyboardInterrupt, thread.Busy, model.ModelError) as exc:
         tell(session, f"{exc or 'Stopped.'} The plan is unchanged. What should I change?")
@@ -206,11 +206,11 @@ def reply_to_plan(session, reply):
 
 def roll(session, said, move):
     """Write the handoff and move to the new session. If that fails, stay in this one."""
-    from . import handoff  # Here, because handoff also needs this file.
+    from . import fresh_session  # Here, because it also needs this file.
     session.add("you", said)
     print(color.paint("      (writing the handoff)", color.QUIET), flush=True)
     try:
-        new = handoff.create(session, progress)
+        new = fresh_session.create(session, progress)
     except (KeyboardInterrupt, thread.Busy, model.ModelError) as exc:
         tell(session, f"{exc or 'Stopped.'} We're still in this session. Type /roll to try again.")
         session.add("roll", "offered")

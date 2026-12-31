@@ -8,7 +8,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from mob.engine import approved, loop, model  # noqa: E402
+from mob.domain import checks, readings  # noqa: E402
+from mob.harness import approved, model  # noqa: E402
+from mob.harness.request import role  # noqa: E402
 
 FACTS = {"disk": {"reading": "60 GB free of 995 GB (6% free)", "status": "problem"},
          "memory": {"reading": "92% free of 64 GB", "status": "ok"},
@@ -30,22 +32,22 @@ PLANTED = [
 
 
 def main():
-    instructions = (loop.ROOT / "roles" / "critic.md").read_text(encoding="utf-8")
+    instructions = role("critic")
     skill = approved.skills()["mac-checkup"]
     failed = 0
     with model.server():
         for what, line, text in PLANTED:
             draft = [text if number == line else good for number, good in enumerate(GOOD, 1)]
             # Same order as the real loop: code first, then the Critic.
-            found = loop.check_draft({"headline": draft[0], "lines": [
+            found = checks.check_draft({"headline": draft[0], "lines": [
                 {"check": name, "text": item} for name, item in zip(FACTS, draft[1:])]}, FACTS, skill.WORDS)
             if found:
                 failed += not line
                 print(f"{'ok  ' if line else 'MISS'} {what}: code caught it: {'; '.join(found)}")
                 continue
             numbered = "\n".join(f"{number}. {item}" for number, item in enumerate(draft, 1))
-            reply, _, _ = model.ask(f"{instructions}\n---\n\n{loop.critic_task(skill)}\n\n---\n\nReadings:\n{READINGS}"
-                                    f"\n\nDraft:\n{numbered}", loop.CRITIC_FORM)
+            reply, _, _ = model.ask(f"{instructions}\n---\n\n{readings.critic_task(skill)}\n\n---\n\nReadings:\n{READINGS}"
+                                    f"\n\nDraft:\n{numbered}", readings.CRITIC_FORM)
             refused = {v["line"]: v["reason"] for v in json.loads(reply)["verdicts"] if not v["supported"]}
             right = set(refused) == ({line} if line else set())
             failed += not right

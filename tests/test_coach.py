@@ -8,8 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from mob.engine import stats  # noqa: E402
-from mob.terminal import coach  # noqa: E402
+from mob.harness import coach, stats  # noqa: E402
 
 NOW = datetime(2026, 12, 30, 12, 0, tzinfo=timezone.utc)
 

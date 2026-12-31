@@ -7,9 +7,7 @@ import sys
 import time
 from datetime import datetime
 
-from .. import color
-from ..engine import approved, stats
-from ..session import session
+from . import approved, color, session, stats
 
 SOCKET = "mob-ops"      # its own tmux server, so it never touches the user's other sessions
 PANES = {"activity": 45, "homelab": 30}  # beside the chat, then below that: the share each one takes, in percent

@@ -11,8 +11,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from mob.engine import model, request, thread  # noqa: E402
-from mob.session import handoff, session  # noqa: E402
+from mob.harness import fresh_session, model, request, session, thread  # noqa: E402
 
 DRAFT = {"doing": "Checking if 300 GB of photos will fit.", "wants": ["Import 300 GB of photos"],
          "known": ["882 GB is free."], "open": ["Why it is slow."], "next": "Check the disk again."}
@@ -50,7 +49,7 @@ class HandoffTest(unittest.TestCase):
         stand_in = mock.MagicMock(side_effect=ask)
         stand_in.__exit__.return_value = False
         with mock.patch.object(request, "start_then_ask", lambda: stand_in):
-            new = handoff.create(source or self.old, lambda who, text: None)
+            new = fresh_session.create(source or self.old, lambda who, text: None)
         self.assertEqual(script, [])
         return new
 
@@ -105,7 +104,7 @@ class HandoffTest(unittest.TestCase):
             self.note = note
             return "done", mock.Mock(memory="Asked: something")
         with mock.patch("builtins.input", side_effect=[*typed, "/close"]), mock.patch.object(request, "run", run), \
-                mock.patch.object(handoff, "write", write), contextlib.redirect_stdout(io.StringIO()) as out:
+                mock.patch.object(fresh_session, "write", write), contextlib.redirect_stdout(io.StringIO()) as out:
             session.chat(new, None, lambda: None, None)
         self.screen = out.getvalue()
         return questions
@@ -155,13 +154,13 @@ class HandoffTest(unittest.TestCase):
 
     def test_names(self):
         def after(name):
-            return handoff.next_name(session.Session(self.home, name))
+            return fresh_session.next_name(session.Session(self.home, name))
         session.Session(self.home, "rental-2").create()
         self.assertEqual([after("rental"), after("unit-4"), after("x" * 30)], ["rental-3", "unit-4-2", "x" * 28 + "-2"])
 
     def reply_go(self, create):
         move = mock.Mock()
-        with mock.patch.object(handoff, "create", create), contextlib.redirect_stdout(io.StringIO()):
+        with mock.patch.object(fresh_session, "create", create), contextlib.redirect_stdout(io.StringIO()):
             session.reply_to_offer(self.old, "go", move)
         return move
 
@@ -173,7 +172,7 @@ class HandoffTest(unittest.TestCase):
         """Type /roll in a chat. Returns the names it moved to."""
         moved = []
         with mock.patch("builtins.input", side_effect=["/roll", *more, "/close"]), \
-                mock.patch.object(handoff, "create", create), contextlib.redirect_stdout(io.StringIO()) as out:
+                mock.patch.object(fresh_session, "create", create), contextlib.redirect_stdout(io.StringIO()) as out:
             session.chat(source, None, lambda: None, moved.append)
         self.screen = out.getvalue()
         return moved

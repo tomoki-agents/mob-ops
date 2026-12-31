@@ -9,8 +9,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from mob.engine import loop, thread  # noqa: E402
-from mob.terminal import watch  # noqa: E402
+from mob.harness import request, thread, watch  # noqa: E402
 from skills.merge_request import skill, writer  # noqa: E402
 
 PLAN = {"meaning": "Write it.", "same": False, "next": "merge-request", "checks": [], "cannot": "", "answer": ""}
@@ -48,7 +47,7 @@ class MergeRequestTest(unittest.TestCase):
         def model(prompt, form):
             self.prompts.append(prompt)
             return json.dumps(script.pop(0)), 10, 1
-        self.mob = loop.Mob(thread.Thread(self.home / "threads"), self.home / "reports", model,
+        self.mob = request.mob(thread.Thread(self.home / "threads", self.home / "reports"), model,
                             skills={"merge-request": skill})
         message = self.mob.run("write the merge request")
         self.assertEqual(script, [])

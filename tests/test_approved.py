@@ -9,7 +9,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 import skills  # noqa: E402
-from mob.engine import approved, loop, thread  # noqa: E402
+from mob.harness import approved, request, thread  # noqa: E402
 
 PLANTS = """
 TITLE, CHECKS, LABELS, WORDS = "Plant check", ("soil",), {"soil": "Soil"}, {}
@@ -49,8 +49,7 @@ class ApprovedTest(unittest.TestCase):
     def ask(self, found, *answers):
         script = [json.dumps(answer) for answer in answers]
         (self.home / "threads").mkdir(exist_ok=True)
-        mob = loop.Mob(thread.Thread(self.home / "threads"), self.home / "reports",
-                       lambda prompt, form: (script.pop(0), 1, 1), skills=found)
+        mob = request.mob(thread.Thread(self.home / "threads", self.home / "reports"), lambda prompt, form: (script.pop(0), 1, 1), skills=found)
         return mob.run("a question")
 
     def test_an_approved_skill_can_be_picked(self):
