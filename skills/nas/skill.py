@@ -50,7 +50,7 @@ def space(folder):
     found = shutil.disk_usage(folder)
     percent = round(100 * found.free / found.total)
     return {"reading": f"{amount(found.free)} free of {amount(found.total)} ({percent}% free)",
-            "status": "problem" if percent < 10 else "watch" if percent < 20 else "ok"}
+            "status": "problem" if percent < 10 else "watch" if percent < 20 else "ok", "free": found.free, "total": found.total}
 
 
 def look():

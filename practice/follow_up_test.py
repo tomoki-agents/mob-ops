@@ -140,6 +140,10 @@ CASES = [
     (NAS, "is that enough?", {"nas"}),
     (NAS, "and on my Mac?", {"disk"}),
     ("", "how much disk space is left?", {"disk"}),
+    ("", "is there room for 300 GB of photos on my Mac?", {"disk"}),
+    (NAS, "do I have enough space for a 50 GB game?", {"disk"}),
+    (NAS, "can it hold another 3 TB?", {"nas"}),
+    ("", "will 40 GB of files fit on a 64 GB card?", set()),
     ("", "what is a NAS?", set()),
     ("", "which NAS should I buy?", set()),
     # Close to a follow-up, but not one.

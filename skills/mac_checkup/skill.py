@@ -34,7 +34,7 @@ def disk():
     space = shutil.disk_usage("/System/Volumes/Data")
     percent = round(100 * space.free / space.total)
     return {"reading": f"{space.free / 1e9:.0f} GB free of {space.total / 1e9:.0f} GB ({percent}% free)",
-            "status": "problem" if percent < 10 else "watch" if percent < 20 else "ok"}
+            "status": "problem" if percent < 10 else "watch" if percent < 20 else "ok", "free": space.free, "total": space.total}
 
 
 def memory():
