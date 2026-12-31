@@ -71,10 +71,10 @@ Every step is recorded in `threads/`. The rest of this page is the plan it is gr
 | Role | Job | Uses the model? | Can change files? |
 |---|---|---|---|
 | Navigator | Talks to you, answers what it can, hands over the rest | Yes | No |
-| Scout | Reads the item and spots trouble early | Yes | No |
-| Critic | Reads it again without seeing the Scout's answer | Yes | No |
-| Driver | Carries out the approved plan | Rarely: filing is plain code | Yes, in one folder only |
-| Coach | Runs the retrospective: studies finished requests, suggests one improvement | Yes, in quiet hours | No |
+| Scout | Looks things up: the Mac, files, later the NAS and cameras | Yes | No |
+| Critic | Asks "is this true?" and, before a change, "what could go wrong?" | Yes | No |
+| Driver | Drafts a change, then makes it after your yes | For the draft. Code makes the real change | Yes, in one folder only |
+| Coach | Parked: suggests improvements once there is enough history | Later | No |
 
 Each worker starts fresh with its own instructions, a short note, and only the tools it needs.
 
@@ -186,6 +186,14 @@ Navigator:  "Done."
 ```
 
 You get one message with everything in it, not a string of questions. Nothing touches the NAS until you answer.
+
+**Rules for reading receipts.** They belong to the receipt skill, once it is built:
+
+- The Scout says what the item is. "Not a receipt" is a valid answer.
+- Every fact says where it was seen, such as `p1: "TOTAL 84.27"`, or is "unknown".
+- It flags trouble: blurry, cut off, two totals, or a dollar amount in the Quick lane.
+- The Critic fills in the same form without seeing the Scout's. Code compares them.
+- If they differ, each looks again at only that part, and is not told what the other said.
 
 ## The digital thread
 

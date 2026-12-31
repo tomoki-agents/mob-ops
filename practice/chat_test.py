@@ -12,7 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from mob.engine import approved, chat, loop, model  # noqa: E402
 
 PASTA = "- Most recent: Asked: How long do I boil spaghetti? Answer: About 8 to 10 minutes in salted water."
-BLUF = r"^[^-\n][^\n]+\n\s*Short version:\s*\n- "
+# The main point, then at least two points. It must end like a sentence, or it was cut off.
+BLUF = r"^[^-\n][^\n]+\n\s*Short version:\s*\n- [\s\S]+\n- [\s\S]*[.!?)]\s*\Z"
 # (chat note, request, the kind of reply, a pattern the reply must have)
 CASES = [
     ("", "what is the capital of Australia?", "answer", "Canberra"),
@@ -34,6 +35,8 @@ CASES = [
     ("", "explain how git rebase works", "answer", BLUF),
     ("", "explain how tmux works", "answer", BLUF),
     ("", "explain how solar panels work", "answer", BLUF),
+    ("", "explain what Ansible is", "answer", BLUF),
+    ("", "write a python function that says hello to a name", "answer", r"def \w+\("),
     # Long answers must not be cut off.
     ("", "write a detailed 500 word story about a lighthouse", "answer", ""),
 ]

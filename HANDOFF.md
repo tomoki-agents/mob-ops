@@ -35,8 +35,9 @@ flowchart TD
 
 1. **A few general tools, not many skills.** One "read a file" tool can serve every page and folder.
 2. **A skill must earn its place:** only for a job with the user's own rules, such as the merge request format. It loads only when used.
-3. **Code sets the limits.** The Navigator decides who does what. Code decides which files and commands are allowed.
-4. **Remove as we go.** A slice that replaces something also deletes the old code.
+3. **Role pages stay general and short.** They are sent to the model on every call, so rules for one job live in its skill.
+4. **Code sets the limits.** The Navigator decides who does what. Code decides which files and commands are allowed.
+5. **Remove as we go.** A slice that replaces something also deletes the old code.
 
 ## Roadmap
 
@@ -60,9 +61,9 @@ Gemma 4, 2026-12-30. Run the scripts in `practice/` to compare.
 | | Today |
 |---|---|
 | Normal question | 1 model call, about 1,100 tokens |
-| "How is my disk?" | 3 model calls, about 2,200 tokens (1,800 with the old menu) |
-| Picks the right job (`follow_up_test.py`) | 52 of 55 (36 of the 37 older cases; the old menu got 35) |
-| Normal questions (`chat_test.py`) | 19 of 19 |
+| "How is my disk?" | 3 model calls, about 2,100 tokens (1,800 with the old menu) |
+| Picks the right job (`follow_up_test.py`) | 53 of 55 (36 of the 37 older cases; the old menu got 35) |
+| Normal questions (`chat_test.py`) | 21 of 21 |
 | Critic, explain, merge request checks | 8 of 8 each |
 
 ## What works today
@@ -90,6 +91,8 @@ Three skills, and all of them only read: Mac check-up, explain, and merge reques
 
 - **The role page is shared.** Shortening the Navigator's page once made `/roll` forget a date. Put a rule in the task that needs it.
 - **Let the model spot a follow-up, and let code look up what it was about.** Rewording alone never fixed "is that normal?".
+- **A double quote inside an answer cuts it off,** because answers travel inside a form. The prompt now asks for single quotes.
+- **Running the `practice/` checks at the same time needs one shared `ollama serve`.** Otherwise the first to finish stops the server for the rest.
 - **Prompt fixes can backfire.** Rerun the real-model checks listed in [CLAUDE.md](CLAUDE.md) after changing one. If rewording only moves the mistakes around, change the structure instead.
 - **Models invent proof as well as facts.** Let code check every number, and do all counting and copying.
 - **The Critic misses things too.** It uses the same model as the Scout, so it can share its blind spots.

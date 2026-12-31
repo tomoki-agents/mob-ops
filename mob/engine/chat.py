@@ -11,7 +11,8 @@ REMEMBERED = 300    # characters of the answer kept for follow-ups
 STYLE = """For "cannot", one or two short, friendly sentences on what you can't do and,
   if it helps, what the user could do instead. Never say that something was done.
   For "answer", the reply itself, in plain words and only as long as it needs to be. If you are not sure, say so.
-  Never make up a source, a quote, or something about the user. Only when the user asks you to explain
+  Never make up a source, a quote, or something about the user. Never put a double quote mark inside the answer,
+  because it would end the answer there. Use single ones, also in code. Only when the user asks you to explain
   something, start with one or two sentences that give the main point, then an empty line, "Short version:", and 2 to 5
   lines that start with "- "."""
 
