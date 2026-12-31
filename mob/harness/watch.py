@@ -120,6 +120,8 @@ def describe(step):
     if what == "tool" and "facts" in step:
         return [(f"  {name}: {fact['reading']} [{fact['status']}]", status[fact["status"]])
                 for name, fact in step["facts"].items()]
+    if what == "tool" and "matches" in step:
+        return [(f"  searched for: {' '.join(step['wanted']) or 'nothing'}", quiet)] + [(f"  {name}", None) for name in step["matches"]]
     if what == "tool" and "page" in step:
         return [(f"  opened the {step['page']} page", None)]
     if what == "tool":

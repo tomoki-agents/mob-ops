@@ -4,7 +4,7 @@ import json
 import time
 from typing import Dict
 
-from ..domain import chat, pages
+from ..domain import chat, found, pages
 from ..domain.checks import check_draft, claims_an_action, honest
 from ..domain.forms import OutOfScope, fit
 from ..domain.readings import CRITIC_FORM, critic_task, in_short, only_facts, plain, scout_form, scout_task
@@ -22,6 +22,7 @@ class Mob:
     def __init__(self, thread: Record, ask: AskModel, role: ReadRole, skills: Dict[str, Skill], show: Show):
         self.thread, self.model, self.role, self.skills, self.show = thread, ask, role, skills, show
         self.calls, self.tokens, self.seen = 0, 0, set()
+        self.looked = ""        # which files a search found, for the chat note
         self.memory = None      # one line about this request, for the chat note
 
     def ask(self, role, task, given, shape):
@@ -86,11 +87,13 @@ class Mob:
         plan_line = f"Recipe: {skill.TITLE} ({', '.join(checks)})."
         self.thread.note(request, [plan_line], "The Scout looks.")
         if hasattr(skill, "read"):
-            found = self.explain_page(skill, recipe, checks[0], request)
-            if not found:
+            found_page = self.explain_page(skill, recipe, checks[0], skill.read, request)
+            if not found_page:
                 self.show("CODE", "that page doesn't cover it, so this is a normal question")
                 return self.answer_after_all(request, given)
-            lines, decision, result, extra = found
+            lines, decision, result, extra = found_page
+        elif hasattr(skill, "search"):
+            lines, decision, result, extra = self.look_for_files(skill, recipe, checks, request)
         else:
             everything = early[recipe] if recipe in early else skill.look()
             facts = {name: everything[name] for name in checks}
@@ -100,7 +103,7 @@ class Mob:
 
         text = "\n".join(lines)
         # Readings stay out of the chat note: they get old, and the model would repeat them instead of looking again.
-        answer = lines[0] if hasattr(skill, "read") else in_short(facts)
+        answer = lines[0] if hasattr(skill, "read") else self.looked if hasattr(skill, "search") else in_short(facts)
         self.memory = f"Asked: {request} Looked at: {', '.join(checks)}. Answer: {answer}"
         cannot = NO_CAUSE if plan["next"] == "cannot" else honest(chat.clean(plan["cannot"]), f"{asked}\n{text}")
         if cannot:
@@ -153,12 +156,28 @@ class Mob:
             [f"- {skill.LABELS[name]}: {fact['reading']}" for name, fact in facts.items()], \
             "Two drafts were refused, so the user got plain numbers.", "numbers only", extra
 
-    def explain_page(self, skill, recipe, name, request):
+    def look_for_files(self, skill, recipe, checks, request):
+        """Code does the finding. The Scout and the Critic step in only to explain what one file says."""
+        try:
+            wanted, files, stopped = skill.search(request)
+        except (OSError, ValueError) as exc:
+            raise Stop(f"I couldn't look there: {exc}.") from exc
+        self.thread.log("scout", "tool", tool=f"{recipe}.search", wanted=wanted, matches=[item["file"] for item in files])
+        name = found.best(files) if "read" in checks else None
+        page = self.explain_page(skill, recipe, name, skill.open_file, request) if name else None
+        # Only names go in the chat note. Text from a file could try to trick the Navigator.
+        self.looked = f"From {name}." if page else f"Found: {', '.join(item['file'] for item in files) or 'nothing'}."
+        if page:
+            lines, decision, result, extra = page
+            return [*lines, "", f"From: {name}"], decision, result, extra
+        return [chat.clean(line) for line in found.show(wanted, files, stopped)], "Code did the finding.", "checked", ""
+
+    def explain_page(self, skill, recipe, name, read, request):
         """The same, for a skill that opens a page instead of taking readings. It may bring its own writer.
         Returns None if the page does not cover the request."""
         writer = getattr(skill, "WRITER", pages)
         try:
-            page = skill.read(name)
+            page = read(name)
         except (OSError, ValueError) as exc:
             raise Stop(f"I couldn't read that: {exc}.") from exc
         self.thread.log("scout", "tool", tool=f"{recipe}.read", page=name)

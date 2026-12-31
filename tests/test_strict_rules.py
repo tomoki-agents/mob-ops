@@ -223,8 +223,12 @@ class RolesTest(unittest.TestCase):
     def test_the_limits_were_not_raised(self):
         self.assertLessEqual(loop.BUDGET, 6)
 
+    def test_the_approved_folders_are_what_the_user_agreed_to(self):
+        lines = (ROOT / "policies" / "approved-folders.txt").read_text().splitlines()
+        self.assertEqual([line for line in lines if line and not line.startswith("#")], ["~/homelab"])
+
     def test_the_approved_list_is_what_the_user_agreed_to(self):
-        self.assertEqual(set(approved.skills()), {"mac-checkup", "explain", "merge-request"})
+        self.assertEqual(set(approved.skills()), {"mac-checkup", "explain", "merge-request", "files"})
 
 
 if __name__ == "__main__":
