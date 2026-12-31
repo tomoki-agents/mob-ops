@@ -5,7 +5,7 @@ import re
 import time
 from pathlib import Path
 
-from . import approved
+from . import approved, pages
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 BUDGET = 6          # model calls per request
@@ -189,75 +189,108 @@ class Mob:
             return plan["cannot"] or f"I can't help with that yet. I can {offers}", "no recipe"
         self.show("NAVIGATOR", f"{skill.TITLE}: {', '.join(checks)}  ({seconds}s)")
 
-        everything = early[recipe] if recipe in early else skill.look()
-        facts = {name: everything[name] for name in checks}
-        self.thread.save_facts(facts)
-        self.thread.log("scout", "tool", tool=f"{recipe}.look", facts=facts)
-        self.thread.note(request, [f"Recipe: {skill.TITLE} ({', '.join(checks)})."], "Scout explains the readings.")
+        plan_line = f"Recipe: {skill.TITLE} ({', '.join(checks)})."
+        self.thread.note(request, [plan_line], "Scout explains it.")
+        if hasattr(skill, "read"):
+            lines, decision, result, extra = self.explain_page(skill, recipe, checks[0], request)
+        else:
+            everything = early[recipe] if recipe in early else skill.look()
+            facts = {name: everything[name] for name in checks}
+            self.thread.save_facts(facts)
+            self.thread.log("scout", "tool", tool=f"{recipe}.look", facts=facts)
+            lines, decision, result, extra = self.explain_readings(skill, request, facts)
 
-        lines, decision = self.explain(skill, request, facts)
         text = "\n".join(lines)
         self.memory = f"Asked: {request} Looked at: {', '.join(checks)}. Answer: {lines[0]}"
         if plan["cannot"]:
             self.memory += f" Could not do: {plan['cannot']}"
-        if plan["cannot"]:
             text += f"\n\n{plan['cannot']}"
-        report = self.save_report(request, text, facts)
-        self.thread.note(request, [f"Recipe: {skill.TITLE} ({', '.join(checks)}).", decision,
-                                   f"Report: {report}"], "Done.")
-        return text, "checked" if decision.startswith("The Critic") else "numbers only"
+        report = self.save_report(request, text, extra)
+        self.thread.note(request, [plan_line, decision, f"Report: {report}"], "Done.")
+        if "```mermaid" in extra:
+            text += f"\n\nThere's a diagram of this in report {self.thread.id}."
+        return text, result
 
-    def explain(self, skill, request, facts):
+    def explain_readings(self, skill, request, facts):
+        """Return (lines for the user, what was decided, result, the end of the report)."""
         readings = "\n".join(f"- {name}: {fact['reading']} [status: {fact['status']}]" for name, fact in facts.items())
-        given = f"The user's request:\n{request}\n\nReadings:\n{readings}"
+        source = f"Readings:\n{readings}"
+        extra = "## Readings\n\n" + "\n".join(f"- {name}: {fact['reading']} ({fact['status']})"
+                                              for name, fact in facts.items())
+        draft = self.trusted_draft(
+            request, source, scout_task(skill), scout_form(skill), critic_task(skill),
+            check=lambda draft: check_draft(draft, facts, skill.WORDS),
+            texts=lambda draft: [draft["headline"]] + [line["text"] for line in draft["lines"]])
+        if draft:
+            return [draft["headline"], ""] + \
+                [f"- {skill.LABELS[line['check']]}: {line['text']}" for line in draft["lines"]], \
+                "The Critic and the number check agree with the summary.", "checked", extra
+        self.show("CODE", "giving you the plain numbers instead")
+        return ["I couldn't write a summary I trust, so here are the numbers.", ""] + \
+            [f"- {skill.LABELS[name]}: {fact['reading']}" for name, fact in facts.items()], \
+            "Two drafts were refused, so the user got plain numbers.", "numbers only", extra
+
+    def explain_page(self, skill, recipe, name, request):
+        """The same, for a skill that opens a page instead of taking readings."""
+        try:
+            page = skill.read(name)
+        except (OSError, ValueError) as exc:
+            raise Stop(f"I couldn't open that page: {exc}.") from exc
+        self.thread.log("scout", "tool", tool=f"{recipe}.read", page=name)
+        draft = self.trusted_draft(request, f"The page:\n{page}", pages.SCOUT_TASK, pages.FORM, pages.CRITIC_TASK,
+                                   check=lambda draft: pages.check(draft, page), texts=pages.for_critic)
+        extra = f"Source: the {name} page"
+        if draft:
+            if draft["steps"]:
+                extra = f"{pages.diagram(draft['steps'])}\n\n{extra}"
+            return pages.show(draft), "The Critic and the number check agree with the summary.", "checked", extra
+        self.show("CODE", "giving you the page's headings instead")
+        return ["I couldn't write a summary I trust, so here is what the page covers.", ""] + pages.outline(page), \
+            "Two drafts were refused, so the user got the headings.", "outline only", extra
+
+    def trusted_draft(self, request, source, task, shape, critic, check, texts):
+        """Have the Scout write, then code and the Critic check. Returns None if two drafts were refused."""
+        given = f"The user's request:\n{request}\n\n{source}"
         for attempt in (1, 2):
-            draft, seconds = self.ask("scout", scout_task(skill), given, scout_form(skill))
+            draft, seconds = self.ask("scout", task, given, shape)
             self.show("SCOUT", f"wrote a draft  ({seconds}s)")
-            problems = check_draft(draft, facts, skill.WORDS)
+            problems = check(draft)
             if problems:
                 self.show("CODE", "found a mistake: " + "; ".join(problems))
             else:
-                problems = self.review(skill, draft, readings)
+                problems = self.review(critic, source, texts(draft))
             if not problems:
-                return [draft["headline"], ""] + \
-                    [f"- {skill.LABELS[line['check']]}: {line['text']}" for line in draft["lines"]], \
-                    "The Critic and the number check agree with the summary."
+                return draft
             self.thread.log("code", "draft refused", attempt=attempt, problems=problems)
             # A retry must bring something new: the reasons.
             given += f"\n\nYour draft {attempt} was refused:\n" + json.dumps(draft) + "\nFix this:\n" + \
                 "\n".join(f"- {problem}" for problem in problems)
-        self.show("CODE", "giving you the plain numbers instead")
-        return ["I couldn't write a summary I trust, so here are the numbers.", ""] + \
-            [f"- {skill.LABELS[name]}: {fact['reading']}" for name, fact in facts.items()], \
-            "Two drafts were refused, so the user got plain numbers."
+        return None
 
-    def review(self, skill, draft, readings):
-        texts = [draft["headline"]] + [line["text"] for line in draft["lines"]]
+    def review(self, task, source, texts):
         numbered = "\n".join(f"{number}. {text}" for number, text in enumerate(texts, 1))
-        answer, seconds = self.ask("critic", critic_task(skill), f"Readings:\n{readings}\n\nDraft:\n{numbered}", CRITIC_FORM)
+        answer, seconds = self.ask("critic", task, f"{source}\n\nDraft:\n{numbered}", CRITIC_FORM)
         verdicts = answer["verdicts"]
         if sorted(verdict["line"] for verdict in verdicts) != list(range(1, len(texts) + 1)):
             self.show("CRITIC", f"skipped a line  ({seconds}s)")
             return ["The Critic did not check every line."]
         problems = [f"line {verdict['line']}: {verdict['reason'] or 'not supported'}"
                     for verdict in verdicts if not verdict["supported"]]
-        self.show("CRITIC", f"{'; '.join(problems) or 'every line matches the readings'}  ({seconds}s)")
+        self.show("CRITIC", f"{'; '.join(problems) or 'every line is backed up'}  ({seconds}s)")
         return problems
 
-    def save_report(self, request, text, facts):
+    def save_report(self, request, text, extra):
         """The Driver's only job here: write one new file in reports/. Plain code, no model."""
         self.reports.mkdir(exist_ok=True)
         target = self.reports / f"{self.thread.id}.md"
-        readings = "\n".join(f"- {name}: {fact['reading']} ({fact['status']})" for name, fact in facts.items())
         with open(target, "x", encoding="utf-8") as handle:  # "x" refuses to overwrite.
-            handle.write(f"# Report {self.thread.id}\n\n**You asked:** {request}\n\n{text}\n\n## Readings\n\n{readings}\n")
+            handle.write(f"# Report {self.thread.id}\n\n**You asked:** {request}\n\n{text}\n\n{extra}\n")
         self.thread.log("driver", "tool", tool="save_report", file=target.name)
         self.show("DRIVER", f"saved reports/{target.name}")
         return target.name
 
 
-def numbers(text):
-    return set(re.findall(r"\d+(?:\.\d+)?", text.replace(",", "")))
+numbers = pages.numbers
 
 
 def check_draft(draft, facts, words):

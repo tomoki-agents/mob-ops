@@ -89,8 +89,10 @@ class ApprovedTest(unittest.TestCase):
         names = [folder.name for folder in (ROOT / "skills").iterdir() if (folder / "skill.py").exists()]
         self.assertIn("mac_checkup", names)
         for file in [ROOT / "mob-ops", *(ROOT / "mob").rglob("*.py")]:
-            for name in names:
-                self.assertNotIn(name, file.read_text(encoding="utf-8"), file.name)
+            code = file.read_text(encoding="utf-8")
+            for name in names:  # As a module, or as a name in quotes. The everyday word is fine.
+                for used in (f"skills.{name}", f'"{name}"', f'"{name.replace("_", "-")}"'):
+                    self.assertNotIn(used, code, file.name)
 
 
 if __name__ == "__main__":

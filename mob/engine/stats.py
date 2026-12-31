@@ -28,7 +28,8 @@ def read(folder):
         if isinstance(step, dict):
             steps.append(step)
     calls = [step for step in steps if step.get("what") == "model call"]
-    looks = [step for step in steps if step.get("what") == "tool" and isinstance(step.get("facts"), dict)]
+    looks = [step for step in steps if step.get("what") == "tool" and (isinstance(step.get("facts"), dict) or "page" in step)]
+    opened = list(looks[0].get("facts") or [looks[0].get("page")]) if looks else []
     end = next((step for step in steps if step.get("what") == "finished"), {})
     return {
         "id": folder.name,
@@ -38,7 +39,7 @@ def read(folder):
         "tokens": sum(number(call.get("tokens_in")) + number(call.get("tokens_out")) for call in calls),
         "refused": sum(step.get("what") == "draft refused" for step in steps),
         "skill": word(str(looks[0].get("tool")).split(".")[0]) if looks else None,
-        "checks": [name for name in looks[0]["facts"] if word(name)] if looks else [],
+        "checks": [name for name in opened if word(name)],
         "calls": [{"who": word(call.get("who")), **{name: number(call.get(name)) for name in COUNTS},
                    "instructions": word(call.get("instructions"), r"[0-9a-f]{12}")} for call in calls]}
 

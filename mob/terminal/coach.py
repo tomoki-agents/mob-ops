@@ -8,10 +8,11 @@ WORST = 3
 RUNNING = timedelta(minutes=10)     # an unfinished request newer than this may still be running
 STOPPED = {"blocked": "an agent stepped outside its job", "stopped": "it stopped itself",
            "model error": "the model didn't answer", "unfinished": "it never finished"}
-RETRIED = {"numbers only": "it couldn't write a summary it trusted", "handed off, plain": "the handoff summary failed"}
+RETRIED = {"numbers only": "it couldn't write a summary it trusted",
+           "outline only": "it couldn't write a summary it trusted", "handed off, plain": "the handoff summary failed"}
 NAMES = {"checked": "Checked answers", "no recipe": "Not something it can do", "stopped by user": "Stopped by you",
          "handed off": "Moved to a fresh session", "blocked": "Blocked", "stopped": "Stopped itself",
-         "model error": "Model didn't answer", "unfinished": "Never finished", "numbers only": "Plain numbers only",
+         "model error": "Model didn't answer", "unfinished": "Never finished", "numbers only": "Plain numbers only", "outline only": "Plain headings only",
          "handed off, plain": "Moved, without a summary"}
 
 
