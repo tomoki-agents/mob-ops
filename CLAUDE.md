@@ -10,7 +10,7 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 
 - **Working:** `./mob-ops rental` opens a chat session in tmux, with a pane for each worker. `--close` shuts it, `--resume` brings it back, and `--ask "question"` gives one quick answer.
 - **Install:** `./install.sh` makes `mob-ops` work from any folder, and in zsh turns on Tab for session names (a marked block in `~/.zshrc`). `./install.sh --remove` undoes both.
-- **What it can do:** a Mac check-up, explaining this project's own pages, and drafting a merge request from the current branch. All three only read. They run on Gemma 4, with the Navigator, Scout, Critic, and Driver.
+- **What it can do:** a Mac check-up, explaining this project's own pages, and drafting a merge request from the current branch. All three only read, and the Critic checks them. Anything else is a normal chat: the Navigator answers from the model's memory, and code marks it as not checked. All on Gemma 4, without the internet.
 - **Memory:** the Navigator gets a short note about the last 3 requests, never the whole chat. Workers get only the request, spelled out in full.
 - **Handoff:** after 10 requests it offers a fresh session, or type `/roll` any time. Then `rental` closes and `rental-2` opens with a short `handoff.md`. It shows the plan and waits: go, or re-plan.
 - **Clean-up:** `--clean-up` lists chats, logs, and reports not used in 3 days, and deletes them only after a yes. Open sessions stay. The numbers (tokens, time, results) are kept in `stats.jsonl`, without any of the words.
@@ -48,6 +48,6 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 - One Gherkin scenario per branch, at most 5 lines, agreed with the user first. If it needs two, split the work.
 - Merge requests: a short background, then the scenario. `mob-ops --ask "write the merge request"` drafts it.
 - Commits: Conventional Commits, small, with one short trade-off. Turn on the check once per clone: `git config core.hooksPath hooks`. Never push without asking.
-- After changing a prompt or role file, also run `python3 practice/critic_test.py`, `python3 practice/explain_test.py`, `python3 practice/merge_request_test.py`, `python3 practice/follow_up_test.py`, and `python3 practice/handoff_test.py` with the real model.
+- After changing a prompt or role file, also run `python3 practice/critic_test.py`, `python3 practice/explain_test.py`, `python3 practice/merge_request_test.py`, `python3 practice/chat_test.py`, `python3 practice/follow_up_test.py`, and `python3 practice/handoff_test.py` with the real model.
 - Test with made-up files in temporary folders, never the real NAS.
 - Run the tests: `python3 -m unittest discover -s tests`

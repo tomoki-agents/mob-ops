@@ -12,7 +12,7 @@ you type: mob-ops rental
       v
 NAVIGATOR    what do you want, and which checks does it need?
       |
-      +-- not something it can do --> tells you so
+      +-- no skill fits --> answers from memory, marked "not checked"
       v
 CODE         reads the real numbers: disk, memory, uptime
       |
@@ -86,7 +86,7 @@ Plain code runs the loop. The model is called only when something needs judgment
 request
    |
    v
-NAVIGATOR picks a recipe ----- no recipe fits? it plans one step at a time
+NAVIGATOR picks a recipe ----- no recipe fits? it answers from memory, marked "not checked"
    |
    v
 code runs the recipe ---> calls a worker only where the recipe says so
