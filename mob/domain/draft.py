@@ -6,7 +6,7 @@ from .forms import SHORT, form
 
 LIST = {"type": "array", "items": SHORT, "maxItems": 5}
 FORM = form(text={"type": "string", "maxLength": 2600}, unknown=LIST)
-CRITIC_FORM = form(problems=LIST)
+CRITIC_FORM = form(problems={"type": "array", "maxItems": 5, "items": form(what=SHORT, serious={"type": "boolean"})})
 NOTE = "(A draft, not saved anywhere. General knowledge in it is not checked.)"
 FOUND = 5000        # characters of each of the last two findings, so everything fits in the model's memory
 EACH, FILES = 2500, 2       # when a search finds several files: this much of each, and at most this many
@@ -44,8 +44,11 @@ Check four things:
 - Complete: is a part missing that the goal needs?
 
 Form:
-- problems: for each real mistake, what to change, in at most 20 words. The worst first. No praise, no matters of taste.
-  An empty list if there is nothing that must change."""
+- problems: each mistake, the worst first. An empty list if there is none. No praise, no matters of taste.
+  - what: what is wrong and what to change, in at most 20 words.
+  - serious: true only if a statement in the draft is false or goes against what was found, or if following the draft as it is
+    could lose data, let a stranger in, or lock the user out. false for missing detail, a tool or command that is not named,
+    or something that would only be nice to have."""
 
 
 def check(draft):
@@ -77,8 +80,14 @@ def given(job, item):
     return "\n\n".join(parts)
 
 
-def show(text, unknown):
-    lines = [text, ""]
+def show(text, unknown, serious=(), optional=()):
+    """The draft for the chat. Serious problems come first, and small ones last."""
+    lines = ["The Critic still sees a serious problem, so please decide:"] + [f"- {line}" for line in serious] + [""] if serious else []
+    lines += [text, ""]
     if unknown:
         lines += ["You still need to fill in:"] + [f"- {item}" for item in unknown] + [""]
-    return "\n".join(lines + [NOTE])
+    return "\n".join(lines + [NOTE]) + small(optional)
+
+
+def small(optional):
+    return "\n\nOptional, if you want to go further:\n" + "\n".join(f"- {line}" for line in optional) if optional else ""

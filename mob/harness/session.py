@@ -295,15 +295,7 @@ def reply_about_saving(session, reply):
         if plain in gate.NO:
             tell(session, "OK, I didn't save it. The draft is still here.")
             return True
-        asked = json.loads(waiting[1])
-        try:
-            message, mob = request.work(session.home, lambda mob: mob.guard(reply, lambda: saving.save(mob, drafts, **asked)),
-                                        progress, lambda number: session.add("thread", number))
-            if mob.memory:
-                session.add("memory", mob.memory)
-        except thread.Busy as exc:
-            message = f"{exc} Nothing was saved."
-        tell(session, message)
+        tell(session, at_the_gate(session, reply, saving.save, json.loads(waiting[1]))[0])
         return True
     name = gate.asked_to_save(reply)
     if name is None:
@@ -316,11 +308,30 @@ def reply_about_saving(session, reply):
         tell(session, "There's no finished draft to save. Ask me to write something first, such as: write a guide to naming cats")
     else:
         name = gate.tidy(name) if name else gate.name_for(draft["goal"])
-        message, open_question = saving.offer(drafts, name, draft["text"])
+        asked = {"name": name, "text": draft["text"]}
+        message, result = at_the_gate(session, reply, saving.offer, asked)
         tell(session, message)
-        if open_question:
-            session.add("save", json.dumps({"name": name, "text": draft["text"]}, ensure_ascii=False))
+        if result == saving.ASKING:
+            session.add("save", json.dumps(asked, ensure_ascii=False))
     return True
+
+
+def at_the_gate(session, said, step, asked):
+    """Run one step of saving as its own request, so the log and the activity pane show what the gate decided."""
+    results = []
+
+    def job(mob):
+        def run():
+            results.append(step(mob, drafts, **asked))
+            return results[0]
+        return mob.guard(said, run)
+    try:
+        message, mob = request.work(session.home, job, progress, lambda number: session.add("thread", number))
+    except thread.Busy as exc:
+        return f"{exc} Nothing was saved.", "stopped"
+    if mob.memory:
+        session.add("memory", mob.memory)
+    return message, results[0][1] if results else "stopped"
 
 
 def roll(session, said, move):

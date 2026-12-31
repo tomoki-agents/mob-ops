@@ -98,7 +98,7 @@ You <-> Navigator
                 |
                Driver drafts --> Critic reviews (2 rounds at most)
                 |
-               DEEP only: Qwen4 reviews alone
+               (later, for receipts: Qwen4 reviews alone)
                 |
                safety gate --> you see the final change: yes?
                 |
@@ -111,7 +111,7 @@ You <-> Navigator
 |---|---|---|
 | Quick | Only looks, or a short answer | "How much space is on the NAS?" |
 | Mob | Changes something, or is a big job: long writing, many files, or many parts | Write an essay, edit a config |
-| Deep | Touches money or something critical, changes many files, or can't be undone | Receipts, firewall, backups, passwords, Docker on the NAS |
+| Deep (only the firm plan is built) | Touches money or something critical, changes many files, or can't be undone | Receipts, firewall, backups, passwords, Docker on the NAS |
 
 - **The mode can go up, never down.** If the Scout finds a bigger blast radius than expected, code moves the job to Deep and the Navigator tells you.
 - **You agree twice:** to the plan before work starts, and to the exact change before it is made.
@@ -119,6 +119,8 @@ You <-> Navigator
 - **The Driver gets the text itself.** In a plan, code reads the page or file and passes it on. A summary in between lost too much.
 - **No middle ground.** If Gemma and Qwen4 disagree, the Navigator shows you both. Splitting the difference on a security problem can leave the hole open.
 - **Two rounds at most** between the Driver and the Critic. Then the Navigator asks you.
+- **Serious or small.** The Critic marks every problem. Only serious ones send a draft back or come first: something false, or a step that could lose data, let a stranger in, or lock you out. Small ones are listed as optional.
+- **Qwen4 waits for receipts.** On 24 practice drafts it found nothing serious that Gemma missed, so a second reviewer was not worth the wait there. On receipts the two did make different mistakes.
 - **Save after every step.** After a restart, a job resumes where it stopped.
 
 **Built in layers**
@@ -282,7 +284,7 @@ Chosen by the [practice test](../practice/README.md), where they tied on accurac
 | Model | Part to play | Memory used |
 |---|---|---|
 | **Gemma 4 26B** | Main model: every role | 21GB |
-| **Qwen4 35B** | A second Critic in Deep mode. It does not see the first review | 26GB |
+| **Qwen4 35B** | Later, for receipts: a second reader that does not see the first reading | 26GB |
 
 Together they need about 47GB, which is too tight to keep both loaded. Swapping took about 3 seconds, so we swap.
 
@@ -372,7 +374,7 @@ See the [roadmap](../HANDOFF.md#roadmap).
 | 1 | Does every request use the whole mob? | No. The mode decides: money is always read twice. |
 | 2 | Does it ask before a change? | Yes, every time. |
 | 3 | How many requests at once? | One. Others wait in line. |
-| 4 | Which local model? | Gemma 4 26B, with Qwen4 35B as the second Critic in Deep mode. |
+| 4 | Which local model? | Gemma 4 26B, with Qwen4 35B later as a second reader for receipts. |
 
 ## Sources
 

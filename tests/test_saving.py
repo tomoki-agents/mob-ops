@@ -56,8 +56,19 @@ class SavingTest(unittest.TestCase):
         self.assertFalse(self.folder.exists())
         self.assertIn("Saved: lab/drafts/guide-name-kittens.md", self.chat("yes"))      # Even after a close and reopen.
         self.assertEqual(self.saved(), {"guide-name-kittens.md": TEXT})
-        log = [json.loads(line) for line in (self.home / "threads" / "0001" / "log.jsonl").read_text().splitlines()]
-        self.assertEqual((log[-1]["result"], log[-1]["calls"]), ("saved", 0))
+        asked, saved = self.log("0001"), self.log("0002")
+        self.assertEqual((asked[-1]["result"], saved[-1]["result"], saved[-1]["calls"]), ("waiting for a yes", "saved", 0))
+        for log in (asked, saved):      # The gate looked twice, and both are on record.
+            self.assertEqual([step["problems"] for step in log if step["what"] == "safety gate"], [[]])
+
+    def log(self, number):
+        return [json.loads(line) for line in (self.home / "threads" / number / "log.jsonl").read_text().splitlines()]
+
+    def test_a_refusal_is_on_record(self):
+        self.finish()
+        self.chat("save it as ../oops")
+        steps = [step for step in self.log("0001") if step["what"] == "safety gate"]
+        self.assertEqual((len(steps[0]["problems"]), self.log("0001")[-1]["result"]), (2, "stopped"))
 
     def test_only_a_plain_yes_right_after_the_question_counts(self):
         self.finish()

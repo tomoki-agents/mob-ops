@@ -41,8 +41,16 @@ class WatchTest(unittest.TestCase):
         self.assertEqual(watch.feed({**SCOUT, "who": "navigator", "output": "{}"}), [("navigator", "done in 1.5s", color.QUIET)])
         self.assertEqual(watch.feed({"who": "user", "what": "asked", "text": "hi"}), [])
         for who, output, line in (("driver", {"text": "Two words.", "unknown": []}, "  wrote a draft of 2 words"),
-                                  ("critic", {"problems": []}, "  found no mistakes"), ("critic", {"problems": ["Too long."]}, "  Too long.")):
+                                  ("critic", {"problems": []}, "  found no mistakes"), ("critic", {"problems": [{"what": "Too long.", "serious": False}]}, "  optional: Too long."),
+                                  ("critic", {"problems": [{"what": "False.", "serious": True}]}, "  SERIOUS: False.")):
             self.assertEqual(watch.feed({**SCOUT, "who": who, "output": json.dumps(output)})[0][:2], (who, line))
+        for step, who, line in (({"what": "safety gate", "file": "a.md", "problems": ["it is there"]}, "gate", "refused: it is there"),
+                                ({"what": "safety gate", "file": "a.md", "problems": []}, "gate", "all checks passed for a.md"),
+                                ({"what": "draft refused", "problems": ["too short"]}, "code", "draft refused: too short"),
+                                ({"what": "blocked", "reason": "extra field"}, "code", "blocked: extra field"),
+                                ({"what": "big job", "reasons": ["it is long"]}, "code", "big job: it is long")):
+            self.assertEqual(watch.feed({"who": "code", **step})[0][:2], (who, line))
+        self.assertEqual(watch.feed({"who": "code", "what": "slice", "number": 1}), [])
         saved = {"who": "driver", "what": "tool", "tool": "save_draft", "file": "homelab/drafts/cats.md"}
         self.assertEqual(watch.feed(saved)[0][1], "saved homelab/drafts/cats.md")
         end = {"who": "code", "what": "finished", "result": "blocked", "calls": 1, "tokens": 1240}
