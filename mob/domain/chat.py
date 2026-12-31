@@ -43,9 +43,9 @@ Form:
 - answer: {STYLE}"""
 
 
-def given(before, request, now=None):
+def given(before, request, now=None, layout=True):
     text = f"Today is {now or datetime.now():%A, %B %d, %Y}.\n\n{before}The user's request:\n{request}"
-    return f"{text}\n\n{LAYOUT}" if EXPLAIN.search(request) else text
+    return f"{text}\n\n{LAYOUT}" if layout and EXPLAIN.search(request) else text
 
 
 def clean(text):

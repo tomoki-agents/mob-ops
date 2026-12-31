@@ -5,11 +5,14 @@ import time
 from typing import Dict
 
 from ..domain import chat, found, pages, size
+from ..domain import draft as drafts
+from ..domain import plan as plans
 from ..domain.checks import check_draft, claims_an_action, honest
 from ..domain.forms import OutOfScope, fit
 from ..domain.readings import CRITIC_FORM, critic_task, in_short, only_facts, plain, scout_form, scout_task
-from ..domain.routing import BEFORE, HELPER, MOST_PARTS, ITSELF, NO_CAUSE, asking, joined, navigator_form, navigator_task, others, settle
+from ..domain.routing import BEFORE, HELPER, ITSELF, MOST_PARTS, NO_CAUSE, asking, joined, navigator_form, navigator_task, others, settle
 from ..ports import AskModel, ReadRole, Record, Show, Skill
+from . import job as jobs
 
 BUDGET = 6          # model calls per request
 
@@ -22,8 +25,11 @@ class Mob:
     def __init__(self, thread: Record, ask: AskModel, role: ReadRole, skills: Dict[str, Skill], show: Show):
         self.thread, self.model, self.role, self.skills, self.show = thread, ask, role, skills, show
         self.calls, self.tokens, self.seen = 0, 0, set()
+        self.passing = False    # True in a plan with a draft still to come: text goes to the Driver, not into a summary
+        self.source = ""        # that text
+        self.nothing = False    # True if a search found no file at all
         self.looked = ""        # which files a search found, for the chat note
-        self.big = None         # set if the request needs a plan first
+        self.job = None         # the plan, if the request turned out to be a big job
         self.memory = None      # one line about this request, for the chat note
 
     def ask(self, role, task, given, shape):
@@ -54,16 +60,29 @@ class Mob:
 
     def run(self, request, note=""):
         """Return the message for the user. The note says what the chat was about so far."""
+        text, wish = size.wished(request)
+        big = size.judge(text, wish)
+
+        def answer():
+            return self.needs_a_plan(text, big, note) if big.reasons else self.steps(text, self.look_first(), note, wish)
+        return self.guard(request, answer)
+
+    def look_first(self):
+        return {name: skill.look() for name, skill in self.skills.items() if skill.LOOK_FIRST}
+
+    def look_up(self, request, passing):
+        """One slice of a plan: the same as a question in the chat, but it never starts a plan of its own."""
+        self.passing = passing
+        return self.steps(request, self.look_first(), "", "slice")
+
+    stop = Stop     # for work outside this file that has to stop
+
+    def guard(self, request, job):
+        """Run a job that returns (message, result). Whatever happens, the log is finished and the user gets a message."""
         started = time.time()
         self.thread.log("user", "asked", text=request)
-        request, wish = size.wished(request)
-        big = size.judge(request, wish)
         try:
-            if big.reasons:
-                message, result = self.needs_a_plan(request, big)
-            else:
-                early = {name: skill.look() for name, skill in self.skills.items() if skill.LOOK_FIRST}
-                message, result = self.steps(request, early, note, wish)
+            message, result = job()
         except OutOfScope as exc:
             self.thread.log("code", "blocked", reason=str(exc))
             self.show("BLOCKED", str(exc))
@@ -74,25 +93,25 @@ class Mob:
                         seconds=round(time.time() - started, 2), message=message)
         return message
 
-    def needs_a_plan(self, request, big):
-        """Stop before any work, and say why. Code decided this, so it costs no model call."""
-        self.big = big
-        self.memory = f"Asked: {request} Answer: It is a big job, so it needs a plan first. Nothing was started."
+    def needs_a_plan(self, request, big, note=""):
+        """Stop before any work, and show a plan. Code decided that the job is big."""
         self.thread.log("code", "big job", reasons=big.reasons, firm=big.firm)
-        self.thread.note(request, [f"A big job: {', '.join(big.reasons)}."], "Agree on a plan with the user.")
-        return size.message(big), "needs a plan"
+        self.job = jobs.make(self, request, big, note)
+        self.memory = plans.short(self.job)
+        self.thread.note(request, [f"A big job: {', '.join(big.reasons)}."], "Agree on the plan with the user.")
+        return f"{plans.why(big)}\n\n{plans.show(self.job)}", "needs a plan"
 
     def steps(self, request, early, note, wish=""):
         asked = f"{note}\n{request}" if note else request
         given = chat.given(f"{BEFORE}\n{note}\n\n" if note else "", request)
         plan, seconds = self.ask("navigator", navigator_task(self.skills), given, navigator_form(self.skills))
-        said = request
+        said = typed = request
         if note:
             # Workers never see the chat, so they need the request spelled out.
             request = plan["meaning"] or request
             big = size.judge(request, wish)     # "Yes, write it" is only big once it is spelled out.
             if big.reasons:
-                return self.needs_a_plan(request, big)
+                return self.needs_a_plan(request, big, note)
         recipe, checks = settle(self.skills, plan, note, said)
         parts, more = [], others(self.skills, plan)
         if recipe in self.skills:
@@ -102,8 +121,9 @@ class Mob:
                 request = said = plan["meaning"] or request
             parts = [(recipe, checks, request)] if checks else []
         parts = joined(self.skills, parts + more)
-        if len(parts) > MOST_PARTS:
-            return self.needs_a_plan(said, size.Size([f"it has {len(parts)} separate parts"], True))
+        if len(parts) > MOST_PARTS and wish != "slice":
+            return self.needs_a_plan(typed, size.Size([f"it has {len(parts)} separate parts"], True), note)
+        parts = parts[:MOST_PARTS]
         # It sometimes lists every part under "more" and has nothing to say itself.
         silent = recipe in self.skills or (parts and not chat.clean(plan["answer"]))
         own = None if silent else self.reply(request, recipe, plan["answer"], seconds)
@@ -222,6 +242,9 @@ class Mob:
         except (OSError, ValueError) as exc:
             raise Stop(f"I couldn't look there: {exc}.") from exc
         self.thread.log("scout", "tool", tool=f"{recipe}.search", wanted=wanted, matches=[item["file"] for item in files])
+        self.nothing = not files
+        if self.passing and files:
+            return self.pass_on([item["file"] for item in files[:drafts.FILES]], skill.open_file, drafts.EACH)
         name = found.best(files) if "read" in checks else None
         page = self.explain_page(skill, recipe, name, skill.open_file, request) if name else None
         # Only names go in the chat note. Text from a file could try to trick the Navigator.
@@ -235,6 +258,8 @@ class Mob:
         """The same, for a skill that opens a page instead of taking readings. It may bring its own writer.
         Returns None if the page does not cover the request."""
         writer = getattr(skill, "WRITER", pages)
+        if self.passing:
+            return self.pass_on([name], read, drafts.FOUND)
         try:
             page = read(name)
         except (OSError, ValueError) as exc:
@@ -251,6 +276,22 @@ class Mob:
         self.show("CODE", "giving you a plain outline instead")
         return ["I couldn't write a version I trust, so here is a plain outline.", ""] + writer.outline(page), \
             "Two drafts were refused, so the user got an outline.", "outline only", source
+
+    def pass_on(self, names, read, most):
+        """Code reads, and the Driver gets the text itself. No summary in between, so nothing gets lost or made up."""
+        texts = []
+        for name in names:
+            try:
+                texts.append(f"From {name}:\n{read(name)[:most]}")
+            except (OSError, ValueError) as exc:
+                self.thread.log("scout", "tool", tool="read", page=name, problem=str(exc))
+            else:
+                self.thread.log("scout", "tool", tool="read", page=name)
+        self.source, self.nothing = "\n\n".join(texts), not texts
+        self.looked = f"Read: {', '.join(names)}."
+        lines = ["I read this, and the Driver gets its text:", ""] + [f"- {name}" for name in names] if texts else \
+            ["I found something, but couldn't read it."]
+        return lines, "Code read it for the Driver.", "checked", ""
 
     def trusted_draft(self, request, source, task, shape, critic, check, texts):
         """Have the Scout write, then code and the Critic check. Returns None if two drafts were refused."""

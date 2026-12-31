@@ -1,7 +1,7 @@
 """Which requests are big? A fixed list, so the answer is the same every time. No model is used."""
 import unittest
 
-from mob.domain import size
+from mob.domain import plan, size
 
 SMALL = """what is a backup?
 how much disk space is left?
@@ -73,7 +73,7 @@ class SizeTest(unittest.TestCase):
     def test_big_jobs_are_spotted(self):
         for request, (reason, firm) in BIG.items():
             with self.subTest(request=request):
-                self.assertIn(reason, size.message(size.judge(request)) if size.judge(request).reasons else "small")
+                self.assertIn(reason, plan.why(size.judge(request)) if size.judge(request).reasons else "small")
                 self.assertEqual(size.judge(request).firm, firm)
 
     def test_just_answer_skips_the_plan_but_never_for_a_change(self):
@@ -82,10 +82,6 @@ class SizeTest(unittest.TestCase):
                 with self.subTest(typed=typed):
                     self.assertEqual([part.rstrip(".?") for part in size.wished(typed)], [request.rstrip(".?"), "answer"])
                     self.assertEqual(bool(size.judge(*size.wished(typed)).reasons), firm)
-
-    def test_the_message_says_what_it_cannot_do_yet(self):
-        self.assertIn("can't make plans or change things yet", size.message(size.judge("delete my downloads folder")))
-        self.assertIn("can't make plans yet", size.message(size.judge("write an essay about cats")))
 
     def test_plan_makes_anything_big(self):
         self.assertEqual(size.wished("/plan what is RAID?"), ("what is RAID?", "plan"))

@@ -275,24 +275,25 @@ class MobTest(unittest.TestCase):
         self.assertNotIn(chat.LAYOUT, chat.given("", "what is DNS?"))
 
     def test_a_big_job_stops_before_any_work(self):
-        message = self.run_mob(request="write me a full backup plan")      # No scripted answers: no model is called.
+        made = {"goal": "A plan.", "slices": [{"tool": "none", "ask": "", "does": "Write the plan", "owner": "Driver", "done": "You can read it"}]}
+        message = self.run_mob(made, request="write me a full backup plan")
         self.assertTrue(message.startswith("This is a big job: it writes something long, and it touches backups."))
-        self.assertEqual((self.mob.calls, self.result()), (0, "needs a plan"))
-        self.assertNotIn("just answer", message)
+        self.assertEqual((self.mob.calls, self.result()), (1, "needs a plan"))
+        self.assertEqual([item["owner"] for item in self.mob.job["slices"]], ["Driver", "Critic"])  # Code adds the review.
+        self.assertTrue(self.mob.job["firm"])
         self.assertFalse((self.home / "reports").exists())
-        self.assertIn("needs a plan first", self.mob.memory)
-
-        self.assertIn("say: just answer", self.run_mob(request="write an essay about cats"))
+        self.assertIn("0 of 2 slices done", self.mob.memory)
         self.assertTrue(self.run_mob(itself("Cats sleep a lot."), request="write an essay about cats, just answer").startswith("Cats"))
-        self.assertIn("You asked for a plan first.", self.run_mob(request="/plan what is RAID?"))
+        self.assertIn("a plan first, as you asked", self.run_mob(made, request="/plan what is RAID?"))
 
     def test_a_job_can_turn_out_to_be_big(self):
         spelled_out = {**itself("Sure."), "meaning": "Write a guide to backups."}
-        message = self.run_mob(spelled_out, request="yes, do that", note="- Most recent: Asked: about guides Answer: Shall I?")
+        made = {"goal": "A guide.", "slices": [{"tool": "none", "ask": "", "does": "Write it", "owner": "Driver", "done": "You can read it"}]}
+        message = self.run_mob(spelled_out, made, request="yes, do that", note="- Most recent: Asked: about guides Answer: Shall I?")
         self.assertIn("it touches backups", message)
         item = {"meaning": "What is RAID?", "next": "answer", "checks": []}
         parts = [{**item, "meaning": f"Question {number}?"} for number in range(3)]
-        self.assertIn("it has 4 separate parts", self.run_mob({**PLAN, "more": parts}, request="four things"))
+        self.assertIn("it has 4 separate parts", self.run_mob({**PLAN, "more": parts}, made, request="four things"))
 
     def test_two_questions_for_one_helper_both_count(self):
         item = {"meaning": "What is RAID?", "next": "answer", "checks": []}
