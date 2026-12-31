@@ -121,13 +121,17 @@ def describe(step):
     if what == "tool" and "facts" in step:
         return [(f"  {name}: {fact['reading']} [{fact['status']}]", status[fact["status"]])
                 for name, fact in step["facts"].items()]
+    if what == "tool" and "page" in step:
+        return [(f"  opened the {step['page']} page", None)]
     if what == "tool":
         return [(f"saved reports/{step['file']}", None)]
     if what != "model call":
         return []
     try:
         answer = json.loads(step["output"])
-        if step["who"] == "scout":
+        if step["who"] == "scout" and "bluf" in answer:
+            lines = [(f"\"{answer['bluf']}\"", None)] + [(f"  - {text}", None) for text in answer["points"]]
+        elif step["who"] == "scout":
             lines = [(f"\"{answer['headline']}\"", None)] + [(f"  - {line['text']}", None) for line in answer["lines"]]
         else:
             lines = [(f"  line {v['line']}: ok", status["ok"]) if v["supported"] else

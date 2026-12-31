@@ -212,6 +212,8 @@ skills/mac_checkup/
   skill.py     the code that looks, and the wording the mob needs
 ```
 
+A skill either takes readings (`look`) or opens a page (`read`). A page gets a BLUF, a short version, and a diagram if it describes steps. The model lists the steps and code draws the diagram.
+
 To add one, make its folder, then add its name to the [approved list](../policies/approved-skills.txt). A folder that is not listed never runs.
 
 A new skill should not need changes to the mob. The homelab note and Reolink are the tests of that.

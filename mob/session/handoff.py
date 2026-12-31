@@ -45,7 +45,8 @@ def transcript(session):
 def last_readings(session):
     """The newest reading of each check, read from the logs by code."""
     found = {}
-    labels = {check: skill.LABELS[check] for skill in approved.skills().values() for check in skill.CHECKS}
+    labels = {check: label for skill in approved.skills().values()
+              for check, label in getattr(skill, "LABELS", {}).items()}
     for number in reversed(session.threads()):
         file = session.home / "threads" / number / "facts.json"
         try:

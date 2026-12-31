@@ -60,6 +60,15 @@ CASES = [
     (HANDED, "ok the photos are in, is there still room?", {"disk"}),
     (HANDED, "how long has it been on?", {"uptime"}),
     ("", "how is my Mac doing?", {"disk", "memory", "uptime"}),
+    # Questions about the mob itself.
+    ("", "explain the guardrails", {"guardrails"}),
+    ("", "what does the critic do?", {"critic-role"}),
+    ("", "what are we building next?", {"next-steps"}),
+    (ALL, "explain how the whole design works", {"design"}),
+    ("", "how does /roll work?", {"overview"}),
+    ("", "which commands can I use?", {"overview"}),
+    ("", "explain the mac check-up skill", {"mac-checkup-skill"}),
+    ("", "explain the news today", set()),
 ]
 
 
