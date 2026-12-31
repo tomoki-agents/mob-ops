@@ -10,7 +10,7 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 
 - **Working:** `./mob-ops rental` opens a chat session in tmux, with a pane for each worker. `--close` shuts it, `--resume` brings it back, and `--ask "question"` gives one quick answer.
 - **Install:** `./install.sh` makes `mob-ops` work from any folder, and in zsh turns on Tab for session names (a marked block in `~/.zshrc`). `./install.sh --remove` undoes both.
-- **What it can do:** a Mac check-up, and explaining this project's own pages. Both only read. They run on Gemma 4, with the Navigator, Scout, Critic, and Driver.
+- **What it can do:** a Mac check-up, explaining this project's own pages, and drafting a merge request from the current branch. All three only read. They run on Gemma 4, with the Navigator, Scout, Critic, and Driver.
 - **Memory:** the Navigator gets a short note about the last 3 requests, never the whole chat. Workers get only the request, spelled out in full.
 - **Handoff:** after 10 requests it offers a fresh session, or type `/roll` any time. Then `rental` closes and `rental-2` opens with a short `handoff.md`. It shows the plan and waits: go, or re-plan.
 - **Clean-up:** `--clean-up` lists chats, logs, and reports not used in 3 days, and deletes them only after a yes. Open sessions stay. The numbers (tokens, time, results) are kept in `stats.jsonl`, without any of the words.
@@ -34,7 +34,7 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 | `docs/` | Design and tool reference |
 | `practice/` | Made-up receipts, answers, and the model test |
 | `roles/` | One strict scope per role: Navigator, Scout, Critic, Driver, Coach |
-| `skills/` | What the mob can do, one folder each: the Mac check-up and explain. Copy `template.md` for a new page |
+| `skills/` | What the mob can do, one folder each: the Mac check-up, explain, and merge request. Copy `template.md` for a new page |
 | `policies/` | Guardrails, the approved skills list, and how agents talk to the user |
 | `tests/` | Tests with a stand-in for the model |
 
@@ -45,7 +45,8 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 - In `mob/`, `terminal` may use `session`, and `session` may use `engine`, never the other way round.
 - Use code where code works. Call the model only for judgment.
 - One Gherkin scenario per branch, at most 5 lines, agreed with the user first. If it needs two, split the work.
+- Merge requests: a short background, then the scenario. `mob-ops --ask "write the merge request"` drafts it.
 - Commits: Conventional Commits, small, with one short trade-off. Never push without asking.
-- After changing a prompt or role file, also run `python3 practice/critic_test.py`, `python3 practice/explain_test.py`, `python3 practice/follow_up_test.py`, and `python3 practice/handoff_test.py` with the real model.
+- After changing a prompt or role file, also run `python3 practice/critic_test.py`, `python3 practice/explain_test.py`, `python3 practice/merge_request_test.py`, `python3 practice/follow_up_test.py`, and `python3 practice/handoff_test.py` with the real model.
 - Test with made-up files in temporary folders, never the real NAS.
 - Run the tests: `python3 -m unittest discover -s tests`

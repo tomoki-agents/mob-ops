@@ -19,7 +19,7 @@ For a new Claude Code session. Written 2026-12-26. Git and the code win if they 
 
 ## Where we are
 
-`mob-ops` runs a real mob on Gemma 4. It has two skills, and both only read: a Mac check-up (disk, memory, uptime), and explaining this project's own pages. We chose something this small on purpose, to get the basics right before adding a NAS, phone, or cameras.
+`mob-ops` runs a real mob on Gemma 4. It has three skills, and all of them only read: a Mac check-up (disk, memory, uptime), explaining this project's own pages, and drafting a merge request. We chose something this small on purpose, to get the basics right before adding a NAS, phone, or cameras.
 
 | Command | State |
 |---|---|
@@ -76,6 +76,7 @@ To settle: what happens if the session is busy, closed, or empty? Add Tab for it
 ## Known rough edges
 
 - "Thanks!" gets "I can't help with that yet."
-- The handoff's "next step" is often bland, because there are only two skills so far.
+- The handoff's "next step" is often bland, because the skills only read so far.
 - In the plan check, a reply starting with "no", such as "no problem", counts as a correction.
-- `follow_up_test.py` last scored 28 of 28. It once missed "check that again" by checking more than it was asked to.
+- `follow_up_test.py` last scored 31 of 32. The miss is "one more time please": it checks everything instead of only memory.
+- **Each new skill makes the Navigator's menu longer, and its choices a little less steady.** Rerun `follow_up_test.py` after adding one.
