@@ -48,17 +48,35 @@ def key(entry):
     return entry.get("id"), entry.get("started")
 
 
+def saved(home):
+    """Return the requests that earlier clean-ups saved. A half-written line is skipped."""
+    found, file = [], home / FILE
+    for line in file.read_text(encoding="utf-8", errors="replace").split("\n") if file.exists() else []:
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(entry, dict):
+            found.append(entry)
+    return found
+
+
+def everything(home):
+    """Return the numbers of every request, oldest first: the saved ones, and those that still have their logs."""
+    found = {key(entry): entry for entry in saved(home)}
+    for folder in (home / "threads").glob("*"):
+        if folder.name.isdecimal() and folder.is_dir() and not folder.is_symlink():
+            entry = read(folder)
+            found[key(entry)] = entry
+    return sorted(found.values(), key=lambda entry: (entry.get("started") or "", entry.get("id") or ""))
+
+
 def keep(home, folders):
     """Add these requests to the stats file, and return once they are safely on disk.
     A request that is already there is skipped, in case an earlier clean-up stopped halfway."""
     file = home / FILE
     text = file.read_text(encoding="utf-8", errors="replace") if file.exists() else ""
-    known = set()
-    for line in text.split("\n"):
-        try:
-            known.add(key(json.loads(line)))
-        except (ValueError, AttributeError):
-            continue
+    known = {key(entry) for entry in saved(home)}
     new = [entry for entry in map(read, folders) if key(entry) not in known]
     if new:
         with open(file, "a", encoding="utf-8") as handle:

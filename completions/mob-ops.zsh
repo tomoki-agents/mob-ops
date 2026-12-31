@@ -9,7 +9,7 @@ _mob_ops() {
   elif (( CURRENT == 3 )) && [[ ${words[2]} == (--resume|--close) ]]; then
     action=${words[2]#--}
   elif (( CURRENT == 2 )) && [[ $word == -* ]]; then
-    compadd -- --resume --close --ask --clean-up --help
+    compadd -- --resume --close --ask --coach --clean-up --help
     return
   else
     return 1
