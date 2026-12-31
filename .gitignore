@@ -3,6 +3,9 @@
 .env.*
 .claude/settings.local.json
 
+# The name of your NAS
+/nas.txt
+
 # Real documents and run state: may hold financial or personal data
 /threads/
 /sessions/

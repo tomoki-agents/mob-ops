@@ -59,7 +59,7 @@ class WatchTest(unittest.TestCase):
         self.assertEqual(watch.feed(end)[0][1], "blocked  (1,240 tokens, 1 call)")     # stopped by the user: no time
 
     def test_homelab_shows_readings_and_what_the_chat_used(self):
-        looks = mock.Mock(LABELS={"disk": "Disk"}, look=lambda: {"disk": {"reading": "6% free", "status": "problem"}})
+        looks = mock.Mock(EVERY=0, LABELS={"disk": "Disk"}, look=lambda: {"disk": {"reading": "6% free", "status": "problem"}})
         pages = mock.Mock(spec=["read"])
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)

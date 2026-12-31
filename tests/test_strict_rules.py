@@ -232,7 +232,7 @@ class RolesTest(unittest.TestCase):
         self.assertEqual([line for line in lines if line and not line.startswith("#")], ["~/homelab/drafts"])
 
     def test_the_approved_list_is_what_the_user_agreed_to(self):
-        self.assertEqual(set(approved.skills()), {"mac-checkup", "explain", "merge-request", "files"})
+        self.assertEqual(set(approved.skills()), {"mac-checkup", "explain", "merge-request", "files", "nas"})
 
 
 if __name__ == "__main__":

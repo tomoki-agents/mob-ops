@@ -57,10 +57,12 @@ One branch and one PR per slice, straight into `main`. The scenarios are proposa
 | 8 | Done: the Critic marks problems as serious or small, and the activity pane shows what code refused. Qwen4 waits for receipts | A test came first: Qwen4 found nothing serious that Gemma missed |
 | 9 | Done: a finished draft can still be changed in plain words, and the new version saved | Without it, "make it shorter" knew nothing about the draft |
 | 10 | Done: the Navigator remembers older parts of a chat when a question needs them, and offers `/roll` when the chat gets full | Code finds them by the words in the question, so it costs no model call |
+| 11 | Done: "how much space is left on my NAS?" comes straight from code, and shows in the homelab pane | The first look at the NAS. It sees the size only, never a file |
+| 12 | Find and read files on the NAS, only in folders the user approves | Backup plans have many "[fill in]" gaps without it |
 
 The full plan for the modes and roles is in [the design](docs/design.md#how-the-orchestration-works).
 
-**Later:** real receipts and the NAS, a phone chat page over Tailscale, a morning homelab note, Reolink cameras, Gmail and Calendar (read-only), Coach suggestions, and `--roll`.
+**Later:** real receipts, a phone chat page over Tailscale, a morning homelab note, Reolink cameras, Gmail and Calendar (read-only), Coach suggestions, and `--roll`.
 
 ## Numbers to beat
 
@@ -78,9 +80,9 @@ Gemma 4, 2026-12-30. Run the scripts in `practice/` to compare.
 | Changing a draft (`change_test.py`) | 8 of 8, 2 model calls, about 1,500 tokens |
 | Serious mistakes in a draft (`draft_review_test.py`) | 20 of 20, no false alarm on 4 clean drafts |
 | Two simple questions in one message | 1 model call, about 1,400 tokens |
-| Picks the right job (`follow_up_test.py`) | 82 of 83 |
+| Picks the right job (`follow_up_test.py`) | 91 of 93 |
 | Questions about a long chat (`recall_test.py`) | 16 of 16. With only the last 3 requests it was 4 |
-| Normal questions (`chat_test.py`) | 21 of 21 |
+| Normal questions (`chat_test.py`) | 22 of 22 |
 | Critic, explain, merge request checks | 8 of 8 each |
 
 ## What works today
@@ -93,7 +95,7 @@ Gemma 4, 2026-12-30. Run the scripts in `practice/` to compare.
 | `--coach` | Totals and the worst requests. Only the numbers so far |
 | `--clean-up` | Deletes what was not used in 3 days, after a yes, and keeps the numbers |
 
-Four skills, and all of them only read: Mac check-up, files, explain, and merge request. The Navigator answers anything else by itself, marked as not checked.
+Five skills, and all of them only read: Mac check-up, NAS space, files, explain, and merge request. The Navigator answers anything else by itself, marked as not checked.
 
 ## How we work
 

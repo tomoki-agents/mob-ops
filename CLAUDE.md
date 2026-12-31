@@ -15,7 +15,7 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 - **Handoff:** when the chat gets full (25 requests, or 12,000 characters) it offers a fresh session, or type `/roll` any time. Then `rental` closes and `rental-2` opens with a short `handoff.md`. It shows the plan and waits: go, or re-plan.
 - **Clean-up:** `--clean-up` lists chats, logs, and reports not used in 3 days, and deletes them only after a yes. Open sessions stay. The numbers (tokens, time, results) are kept in `stats.jsonl`, without any of the words.
 - **Coach numbers:** `--coach` shows totals and the 3 worst requests. Plain code, read-only.
-- **Not built:** `--roll` (the same as `/roll`, from outside the chat), Coach suggestions, the chat page, and any NAS or camera access.
+- **Not built:** `--roll` (the same as `/roll`, from outside the chat), Coach suggestions, the chat page, reading files on the NAS, and any camera access. The NAS skill sees only the free space of the drive named in `nas.txt` (not in git).
 - **Tested:** two local models on made-up receipts. See the [results](practice/README.md).
 - **Removed:** the receipt filing code from before the rework. It is in git history, up to commit `19a0f65`.
 - **Big jobs:** code spots them from the user's words and says why. Then the Navigator shows a plan of at most 5 slices. Each "go" does one: the Scout looks, the Driver writes a draft in the chat, and the Critic sends it back if something is serious. The plan survives a close, and "stop" drops it. `/plan` makes anything big, and "just answer" skips it, but never for a change or something critical.

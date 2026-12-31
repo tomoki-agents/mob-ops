@@ -20,6 +20,7 @@ TIME = "Asked: How long has my Mac been on? Looked at: uptime. Answer: It has be
 MEMORY = "Asked: How is my memory? Looked at: memory. Answer: Your memory is fine."
 ALL, DISK = session.format_note([MAC]), session.format_note([STORAGE])
 BOTH, MIXED = session.format_note([MAC, STORAGE]), session.format_note([MAC, STORAGE, TIME])
+NAS = session.format_note(["Asked: How much space is left on my NAS? Looked at: nas. Answer: Looks fine."])
 OTHER = session.format_note([STORAGE, MAC, MEMORY])
 HANDED = """# Handoff: rental to rental-2
 
@@ -130,6 +131,17 @@ CASES = [
     ("", "what is the difference between RAID 5 and RAID 6?", set()),
     ("", "give me a name for a cat and a dog", set()),
     ("", "which files mention backups and the NAS?", {"find"}),
+    # The NAS, or this Mac?
+    ("", "how much space is left on my NAS?", {"nas"}),
+    ("", "is the NAS connected?", {"nas"}),
+    ("", "will 2 TB of video fit on the NAS?", {"nas"}),
+    ("", "how much space do I have on my Mac and on my NAS?", {"disk", "nas"}),
+    (DISK, "and on the NAS?", {"nas"}),
+    (NAS, "is that enough?", {"nas"}),
+    (NAS, "and on my Mac?", {"disk"}),
+    ("", "how much disk space is left?", {"disk"}),
+    ("", "what is a NAS?", set()),
+    ("", "which NAS should I buy?", set()),
     # Close to a follow-up, but not one.
     (DISK, "how is my whole Mac doing?", {"disk", "memory", "uptime"}),
     (MIXED, "check everything again", {"disk", "memory", "uptime"}),
