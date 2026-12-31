@@ -9,7 +9,7 @@ from unittest import mock
 
 from mob import ports
 from mob.domain import gate
-from mob.harness import drafts, request, session
+from mob.harness import drafts, fresh_session, request, session
 
 TEXT = "Pick a short name. Say it out loud first.\n"
 FINE = {"inside": True, "exists": False, "public": False}
@@ -31,8 +31,8 @@ class SavingTest(unittest.TestCase):
         self.session = session.Session(self.home, "demo")
         self.session.create()
 
-    def finish(self, text=TEXT, goal="A short guide on how to name kittens."):
-        self.session.add("draft", json.dumps({"goal": goal, "text": text}))
+    def finish(self, text=TEXT, goal="A short guide on how to name kittens.", **more):
+        self.session.add("draft", json.dumps({"goal": goal, "text": text, **more}))
 
     def chat(self, *typed):
         out = io.StringIO()
@@ -63,6 +63,21 @@ class SavingTest(unittest.TestCase):
 
     def log(self, number):
         return [json.loads(line) for line in (self.home / "threads" / number / "log.jsonl").read_text().splitlines()]
+
+    def test_a_serious_problem_is_said_again_before_the_yes(self):
+        self.finish(serious=["Step 2 could lose data."])
+        question = self.reply("save it")
+        self.assertIn("still sees a serious problem in it:\n- Step 2 could lose data.\n", question)
+        self.assertTrue(question.endswith("Save it? yes or no"))
+        self.assertIn("Saved:", self.reply("yes"))      # It is a warning. The user decides.
+        self.finish("A better text, which is a bit longer.\n", serious=[])
+        self.assertNotIn("Critic", self.reply("save it"))
+
+    def test_a_serious_problem_moves_along_to_a_fresh_session(self):
+        self.finish(serious=["Step 2 could lose data."])
+        with mock.patch.object(fresh_session, "write", return_value=None):
+            self.session = fresh_session.create(self.session, lambda who, text: None)
+        self.assertIn("- Step 2 could lose data.", self.reply("save it"))
 
     def test_a_refusal_is_on_record(self):
         self.finish()

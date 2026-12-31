@@ -63,12 +63,14 @@ def refusal(reasons):
         "\nThe draft is still here. To use another name, say: save it as another-name"
 
 
-def question(place, text, new_folder):
-    """What the user agrees to: the exact file, how big it is, and how to undo it."""
+def question(place, text, new_folder, serious=()):
+    """What the user agrees to: the exact file, how big it is, what the Critic still sees, and how to undo it."""
     count, gaps = len(text.splitlines()), text.lower().count("[fill in")
     lines = ["I'd save the draft as one new file:", f"  {place}  ({count} line{'' if count == 1 else 's'})"]
     if new_folder:
         lines.append("The folder is new, so I'd make that too.")
     if gaps:
         lines.append(f"It still has {gaps} place{'' if gaps == 1 else 's'} for you to fill in.")
+    if serious:
+        lines += ["The Critic still sees a serious problem in it:"] + [f"- {problem}" for problem in serious]
     return "\n".join(lines + ["Nothing gets overwritten. To undo it, delete that file.", "Save it? yes or no"])
