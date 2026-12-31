@@ -50,7 +50,7 @@ class ApprovedTest(unittest.TestCase):
         script = [json.dumps(answer) for answer in answers]
         (self.home / "threads").mkdir(exist_ok=True)
         mob = request.mob(thread.Thread(self.home / "threads", self.home / "reports"), lambda prompt, form: (script.pop(0), 1, 1), skills=found)
-        return mob.run("a question")
+        return mob.run("why?")
 
     def test_an_approved_skill_can_be_picked(self):
         message = self.ask(

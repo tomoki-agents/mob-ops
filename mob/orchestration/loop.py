@@ -7,8 +7,8 @@ from typing import Dict
 from ..domain import chat, pages
 from ..domain.checks import check_draft, claims_an_action, honest
 from ..domain.forms import OutOfScope, fit
-from ..domain.readings import CRITIC_FORM, critic_task, scout_form, scout_task
-from ..domain.routing import BEFORE, navigator_form, navigator_task, settle
+from ..domain.readings import CRITIC_FORM, critic_task, in_short, only_facts, plain, scout_form, scout_task
+from ..domain.routing import BEFORE, NO_CAUSE, navigator_form, navigator_task, settle
 from ..ports import AskModel, ReadRole, Record, Show, Skill
 
 BUDGET = 6          # model calls per request
@@ -71,10 +71,11 @@ class Mob:
         asked = f"{note}\n{request}"
         given = chat.given(f"{BEFORE}\n{note}\n\n" if note else "", request)
         plan, seconds = self.ask("navigator", navigator_task(self.skills), given, navigator_form(self.skills))
+        said = request
         if note:
             # Workers never see the chat, so they need the request spelled out.
             request = plan["meaning"] or request
-        recipe, checks = settle(self.skills, plan, note)
+        recipe, checks = settle(self.skills, plan, note, said)
         skill = self.skills.get(recipe)
         if recipe not in self.skills:
             return self.reply(request, recipe, plan["answer"], seconds)
@@ -83,7 +84,7 @@ class Mob:
         self.show("NAVIGATOR", f"{skill.TITLE}: {', '.join(checks)}  ({seconds}s)")
 
         plan_line = f"Recipe: {skill.TITLE} ({', '.join(checks)})."
-        self.thread.note(request, [plan_line], "Scout explains it.")
+        self.thread.note(request, [plan_line], "The Scout looks.")
         if hasattr(skill, "read"):
             found = self.explain_page(skill, recipe, checks[0], request)
             if not found:
@@ -95,11 +96,13 @@ class Mob:
             facts = {name: everything[name] for name in checks}
             self.thread.save_facts(facts)
             self.thread.log("scout", "tool", tool=f"{recipe}.look", facts=facts)
-            lines, decision, result, extra = self.explain_readings(skill, request, facts)
+            lines, decision, result, extra = self.explain_readings(skill, request, facts, only_facts(said, request))
 
         text = "\n".join(lines)
-        self.memory = f"Asked: {request} Looked at: {', '.join(checks)}. Answer: {lines[0]}"
-        cannot = honest(chat.clean(plan["cannot"]), f"{asked}\n{text}")
+        # Readings stay out of the chat note: they get old, and the model would repeat them instead of looking again.
+        answer = lines[0] if hasattr(skill, "read") else in_short(facts)
+        self.memory = f"Asked: {request} Looked at: {', '.join(checks)}. Answer: {answer}"
+        cannot = NO_CAUSE if plan["next"] == "cannot" else honest(chat.clean(plan["cannot"]), f"{asked}\n{text}")
         if cannot:
             self.memory += f" Could not do: {cannot}"
             text += f"\n\n{cannot}"
@@ -129,12 +132,14 @@ class Mob:
         self.show("NAVIGATOR", f"answered from memory  ({seconds}s)")
         return f"{answer}\n\n{chat.NOT_CHECKED}", "answered"
 
-    def explain_readings(self, skill, request, facts):
+    def explain_readings(self, skill, request, facts, simple):
         """Return (lines for the user, what was decided, result, the end of the report)."""
         readings = "\n".join(f"- {name}: {fact['reading']} [status: {fact['status']}]" for name, fact in facts.items())
         source = f"Readings:\n{readings}"
         extra = "## Readings\n\n" + "\n".join(f"- {name}: {fact['reading']} ({fact['status']})"
                                               for name, fact in facts.items())
+        if simple:
+            return plain(facts, skill.LABELS), "The numbers were enough, so code answered.", "checked", extra
         draft = self.trusted_draft(
             request, source, scout_task(skill), scout_form(skill), critic_task(skill),
             check=lambda draft: check_draft(draft, facts, skill.WORDS),

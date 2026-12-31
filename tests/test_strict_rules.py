@@ -14,7 +14,8 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from mob.domain import chat, checks, pages, readings, routing  # noqa: E402
-from mob.harness import approved, request, thread  # noqa: E402
+from mob.harness import approved, thread  # noqa: E402
+from mob.harness.request import mob as plug_in  # noqa: E402
 from mob.orchestration import loop  # noqa: E402
 from skills.mac_checkup import skill as checkup  # noqa: E402
 from skills.merge_request import skill as merge_request  # noqa: E402
@@ -124,10 +125,10 @@ class BadModelTest(unittest.TestCase):
         patch.start()
         self.addCleanup(patch.stop)
 
-    def run_mob(self, model):
-        self.mob = request.mob(thread.Thread(self.home / "threads", self.home / "reports"), model,
+    def run_mob(self, model, request="why is my disk like this?"):
+        self.mob = plug_in(thread.Thread(self.home / "threads", self.home / "reports"), model,
                             skills={"mac-checkup": checkup})
-        return self.mob.run("how is my disk?")
+        return self.mob.run(request)
 
     def result(self):
         return json.loads((self.mob.thread.path / "log.jsonl").read_text().splitlines()[-1])["result"]
@@ -155,7 +156,8 @@ class BadModelTest(unittest.TestCase):
 
         ended = set()
         for _ in range(400):
-            message = self.run_mob(lambda prompt, form: (json.dumps(invent(form)), 1, 1))
+            message = self.run_mob(lambda prompt, form: (json.dumps(invent(form)), 1, 1),
+                                   dice.choice(["why is my disk like this?", "how is my disk?"]))
             ended.add(self.result())
             self.assertTrue(message.strip())
             self.assertNotIn("\x1b", message)

@@ -1,9 +1,44 @@
 """For skills that take readings: what the Scout writes, and what the Critic checks."""
+import re
+
 from .forms import SHORT, form
 
 CRITIC_FORM = form(
     verdicts={"type": "array", "items": form(
         line={"type": "integer"}, supported={"type": "boolean"}, reason=SHORT)})
+
+
+# Questions that need thinking, not only the numbers. When in doubt, a word belongs here.
+THINK = re.compile(r"\b(?:why|how come|explain|describe|tell me about|mean|means|meaning|cause[sd]?|because|reason|should|"
+                   r"recommend|advice|suggest|need|enough|too|fit|fits|room|space for|a lot|if|will|would|when|until|run out|"
+                   r"running out|slow\w*|fast\w*|better|worse|than|compare[ds]?|versus|vs|changed?|trend|usual\w*|"
+                   r"yesterday|last (?:week|month|time)|before)\b|\d", re.IGNORECASE)
+MOODS = (("problem", "Needs attention"), ("unknown", "Could not be read"), ("watch", "Worth watching"))
+
+
+def only_facts(*texts):
+    """True if the readings answer this by themselves, so code can reply without the Scout and the Critic."""
+    return not any(THINK.search(text) for text in texts)
+
+
+def plain(facts, labels):
+    """The answer in fixed words. Code copies the numbers and the status, so there is nothing to check."""
+    if len(facts) == 1:
+        (name, fact), = facts.items()
+        reading = "" if fact["status"] == "unknown" else f"{fact['reading']}. "
+        return [f"{labels[name]}: {reading}{dict(MOODS).get(fact['status'], 'Looks fine')}."]
+    found = []
+    for status, mood in MOODS:
+        names = [labels[name] for name, fact in facts.items() if fact["status"] == status]
+        found += [f"{mood}: {', '.join(names)}."] if names else []
+    return [" ".join(found) or "Everything looks fine.", ""] + \
+        [f"- {labels[name]}: {fact['reading']}" for name, fact in facts.items()]
+
+
+def in_short(facts):
+    """How it went, without the numbers."""
+    found = {fact["status"] for fact in facts.values()}
+    return next((f"{mood}." for status, mood in MOODS if status in found), "Looks fine.")
 
 
 def scout_form(skill):
