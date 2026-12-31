@@ -7,10 +7,7 @@ from pathlib import Path
 
 HOME = Path(__file__).resolve().parent
 sys.path.insert(0, str(HOME))
-from mob import color  # noqa: E402
-from mob.engine import approved, model, request, thread  # noqa: E402
-from mob.session import session  # noqa: E402
-from mob.terminal import cleanup, coach, watch  # noqa: E402
+from mob.harness import approved, cleanup, coach, color, model, request, session, thread, watch  # noqa: E402
 
 LATER = {"roll": "squeeze a long session into a short note"}
 

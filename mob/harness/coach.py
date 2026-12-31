@@ -2,7 +2,7 @@
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 
-from ..engine import stats
+from . import stats
 
 WORST = 3
 RUNNING = timedelta(minutes=10)     # an unfinished request newer than this may still be running

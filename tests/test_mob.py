@@ -8,7 +8,10 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from mob.engine import chat, loop, thread  # noqa: E402
+from mob.domain import chat, routing  # noqa: E402
+from mob.harness import thread  # noqa: E402
+from mob.harness.request import mob as plug_in  # noqa: E402
+from mob.orchestration import loop  # noqa: E402
 from skills.mac_checkup import skill as checkup  # noqa: E402
 
 FACTS = {"disk": {"reading": "874 GB free of 995 GB (88% free)", "status": "ok"},
@@ -48,7 +51,7 @@ class MobTest(unittest.TestCase):
             self.prompts.append(prompt)
             answer = script.pop(0)
             return answer if isinstance(answer, str) else json.dumps(answer), 100, 10
-        self.mob = loop.Mob(thread.Thread(self.home / "threads"), self.home / "reports", ask)
+        self.mob = plug_in(thread.Thread(self.home / "threads", self.home / "reports"), ask)
         message = self.mob.run(request, note)
         self.assertEqual(script, [], "some scripted answers were not used")
         return message
@@ -155,7 +158,7 @@ class MobTest(unittest.TestCase):
                 ({"next": "answer", "checks": []}, "- Most recent: Asked: hi Answer: Hello.", ("answer", [])),
                 ({"next": "answer", "checks": []}, "", ("answer", []))):
             with self.subTest(change=change, before=before):
-                self.assertEqual(loop.settle(skills, {**PLAN, "same": True, **change}, before), expected)
+                self.assertEqual(routing.settle(skills, {**PLAN, "same": True, **change}, before), expected)
 
     def test_part_it_cannot_do_is_said(self):
         message = self.run_mob({**PLAN, "cannot": "I can't delete files yet."}, GOOD, verdicts(True, True))
@@ -173,10 +176,10 @@ class MobTest(unittest.TestCase):
     def test_budget_and_repeats(self):
         self.run_mob(itself("No.", "cannot"))
         with self.assertRaisesRegex(loop.Stop, "same thing twice"):
-            self.mob.ask("navigator", loop.navigator_task(self.mob.skills), chat.given("", "how is my disk?"), loop.navigator_form(self.mob.skills))
+            self.mob.ask("navigator", routing.navigator_task(self.mob.skills), chat.given("", "how is my disk?"), routing.navigator_form(self.mob.skills))
         self.mob.calls = loop.BUDGET
         with self.assertRaisesRegex(loop.Stop, "more steps"):
-            self.mob.ask("navigator", loop.navigator_task(self.mob.skills), "new", loop.navigator_form(self.mob.skills))
+            self.mob.ask("navigator", routing.navigator_task(self.mob.skills), "new", routing.navigator_form(self.mob.skills))
 
     def test_driver_never_overwrites(self):
         (self.home / "reports").mkdir()

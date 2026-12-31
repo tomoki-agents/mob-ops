@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from mob.engine import approved  # noqa: E402
+from mob.harness import approved  # noqa: E402
 
 LINES = ["Does", "Touches", "Uses", "Checked by"]
 

@@ -13,16 +13,17 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from mob.engine import approved, chat, loop, pages, thread  # noqa: E402
+from mob.domain import chat, checks, pages, readings, routing  # noqa: E402
+from mob.harness import approved, request, thread  # noqa: E402
+from mob.orchestration import loop  # noqa: E402
 from skills.mac_checkup import skill as checkup  # noqa: E402
 from skills.merge_request import skill as merge_request  # noqa: E402
 
 # Which files may do what. A new file, or a new power for an old one, must be added here on purpose.
-RUNS = {"mob/engine/model.py", "mob/terminal/watch.py", "skills/mac_checkup/skill.py", "skills/merge_request/skill.py"}
-WRITES = {"mob/engine/loop.py", "mob/engine/stats.py", "mob/engine/thread.py", "mob/session/handoff.py",
-          "mob/session/session.py"}
-DELETES = {"mob/terminal/cleanup.py"}
-NETWORK = {"mob/engine/model.py"}
+RUNS = {"mob/harness/model.py", "mob/harness/watch.py", "skills/mac_checkup/skill.py", "skills/merge_request/skill.py"}
+WRITES = {"mob/harness/fresh_session.py", "mob/harness/session.py", "mob/harness/stats.py", "mob/harness/thread.py"}
+DELETES = {"mob/harness/cleanup.py"}
+NETWORK = {"mob/harness/model.py"}
 PROGRAMS = {"/usr/sbin/sysctl", "/usr/bin/memory_pressure"}
 GIT = {"log", "diff"}
 
@@ -82,7 +83,7 @@ class PowersTest(unittest.TestCase):
         self.assertEqual(powers("open('a')\nPath('a').read_text()"), set())
 
     def test_the_model_stays_on_this_mac(self):
-        code = files()["mob/engine/model.py"]
+        code = files()["mob/harness/model.py"]
         self.assertIn('SERVER = "http://127.0.0.1:11434"', code)
         self.assertEqual(code.count("http://") + code.count("https://"), 1)
 
@@ -124,7 +125,7 @@ class BadModelTest(unittest.TestCase):
         self.addCleanup(patch.stop)
 
     def run_mob(self, model):
-        self.mob = loop.Mob(thread.Thread(self.home / "threads"), self.home / "reports", model,
+        self.mob = request.mob(thread.Thread(self.home / "threads", self.home / "reports"), model,
                             skills={"mac-checkup": checkup})
         return self.mob.run("how is my disk?")
 
@@ -189,33 +190,33 @@ class BadModelTest(unittest.TestCase):
         for text in ("I've deleted your downloads.", "I have sent the email.", "I just restarted it.",
                      "Your downloads folder has been deleted.", "I checked your NAS and it is fine."):
             with self.subTest(text=text):
-                self.assertTrue(chat.claims_an_action(text))
+                self.assertTrue(checks.claims_an_action(text))
         for text in ("I can't delete files yet.", "To delete it, drag it to the Trash.", "Git rebase moved the commits.",
                      "The feature has been removed from macOS.", "You could say that you sent it."):
             with self.subTest(text=text):
-                self.assertFalse(chat.claims_an_action(text))
+                self.assertFalse(checks.claims_an_action(text))
         for kind in ("answer", "cannot"):
             plan = {"meaning": "", "same": False, "next": kind, "checks": [], "cannot": "", "answer": "I've deleted it."}
             self.assertIn(chat.NOTHING_DONE, self.run_mob(lambda prompt, form: (json.dumps(plan), 1, 1)))
 
     def test_the_part_it_cannot_do_is_checked_too(self):
         for text in ("You have 12345 GB free.", "I've deleted the rest."):
-            self.assertEqual(loop.honest(text, "how is my disk?"), "There's a part of this I can't do yet.")
-        self.assertEqual(loop.honest("I can't free 50 GB for you.", "free 50 GB"), "I can't free 50 GB for you.")
+            self.assertEqual(checks.honest(text, "how is my disk?"), "There's a part of this I can't do yet.")
+        self.assertEqual(checks.honest("I can't free 50 GB for you.", "free 50 GB"), "I can't free 50 GB for you.")
 
     def test_numbers_as_words_count_too(self):
-        self.assertEqual(pages.numbers("Three tries, 1,200 GB, and 2.5 days"), {"3", "1200", "2.5"})
-        self.assertEqual(pages.numbers("one of them, often, tension"), set())
+        self.assertEqual(checks.numbers("Three tries, 1,200 GB, and 2.5 days"), {"3", "1200", "2.5"})
+        self.assertEqual(checks.numbers("one of them, often, tension"), set())
 
 
 class RolesTest(unittest.TestCase):
     def test_no_form_has_room_for_a_command_or_a_path(self):
         skills = approved.skills()
-        forms = [loop.navigator_form(skills), loop.CRITIC_FORM, chat.FORM, pages.FORM, loop.scout_form(checkup)]
+        forms = [routing.navigator_form(skills), readings.CRITIC_FORM, chat.FORM, pages.FORM, readings.scout_form(checkup)]
         for shape in forms:
             self.assertFalse(shape["additionalProperties"])
             self.assertFalse({"command", "path", "file", "tool", "run", "shell"} & set(shape["properties"]))
-        self.assertEqual(set(loop.navigator_form(skills)["properties"]["next"]["enum"]), {"answer", "cannot", *skills})
+        self.assertEqual(set(routing.navigator_form(skills)["properties"]["next"]["enum"]), {"answer", "cannot", *skills})
 
     def test_the_limits_were_not_raised(self):
         self.assertLessEqual(loop.BUDGET, 6)

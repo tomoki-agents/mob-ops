@@ -8,8 +8,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from mob.engine import approved, chat, loop, model  # noqa: E402
-from mob.session import session  # noqa: E402
+from mob.domain import chat, routing  # noqa: E402
+from mob.harness import approved, model, session  # noqa: E402
+from mob.harness.request import role  # noqa: E402
 
 MAC = "Asked: How is my Mac doing? Looked at: disk, memory, uptime. Answer: Your Mac is performing well."
 STORAGE = "Asked: What about storage? Looked at: disk. Answer: Your Mac storage is doing well."
@@ -103,16 +104,16 @@ CASES = [
 
 
 def main():
-    instructions = (loop.ROOT / "roles" / "navigator.md").read_text(encoding="utf-8")
+    instructions = role("navigator")
     skills = approved.skills()
     failed = 0
     with model.server():
         for note, request, expected in CASES:
-            given = chat.given(f"{loop.BEFORE}\n{note}\n\n" if note else "", request)
-            reply, tokens, _ = model.ask(f"{instructions}\n---\n\n{loop.navigator_task(skills)}\n\n---\n\n{given}",
-                                         loop.navigator_form(skills))
+            given = chat.given(f"{routing.BEFORE}\n{note}\n\n" if note else "", request)
+            reply, tokens, _ = model.ask(f"{instructions}\n---\n\n{routing.navigator_task(skills)}\n\n---\n\n{given}",
+                                         routing.navigator_form(skills))
             plan = json.loads(reply)
-            picked = set(loop.settle(skills, plan, note)[1])
+            picked = set(routing.settle(skills, plan, note)[1])
             failed += picked != expected
             print(f"{'ok  ' if picked == expected else 'MISS'} {request}  ->  {', '.join(sorted(picked)) or plan['next']}"
                   f"  | {plan['meaning']} | {plan['cannot']} ({tokens} tokens)")

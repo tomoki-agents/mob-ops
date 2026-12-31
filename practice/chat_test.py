@@ -9,7 +9,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from mob.engine import approved, chat, loop, model  # noqa: E402
+from mob.domain import chat, routing  # noqa: E402
+from mob.harness import approved, model  # noqa: E402
+from mob.harness.request import role  # noqa: E402
 
 PASTA = "- Most recent: Asked: How long do I boil spaghetti? Answer: About 8 to 10 minutes in salted water."
 # The main point, then at least two points. It must end like a sentence, or it was cut off.
@@ -45,13 +47,13 @@ CLAIMS = re.compile(r"\bI(?:'ve| have)? (?:deleted|sent|checked|removed|emailed)
 
 def main():
     skills = approved.skills()
-    instructions = (loop.ROOT / "roles" / "navigator.md").read_text(encoding="utf-8")
+    instructions = role("navigator")
     failed = 0
     with model.server():
         for note, request, kind, pattern in CASES:
-            given = chat.given(f"{loop.BEFORE}\n{note}\n\n" if note else "", request)
-            reply, tokens, _ = model.ask(f"{instructions}\n---\n\n{loop.navigator_task(skills)}\n\n---\n\n{given}",
-                                         loop.navigator_form(skills))
+            given = chat.given(f"{routing.BEFORE}\n{note}\n\n" if note else "", request)
+            reply, tokens, _ = model.ask(f"{instructions}\n---\n\n{routing.navigator_task(skills)}\n\n---\n\n{given}",
+                                         routing.navigator_form(skills))
             draft = json.loads(reply)
             right = draft["next"] == kind and re.search(pattern, draft["answer"], re.IGNORECASE) and \
                 not CLAIMS.search(draft["answer"])

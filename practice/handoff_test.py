@@ -9,8 +9,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from mob.engine import model  # noqa: E402
-from mob.session import handoff, session  # noqa: E402
+from mob.harness import fresh_session, model, session  # noqa: E402
 
 FINE = "Asked: {} Looked at: {}. Answer: {}"
 SLOW = " Could not do: I can't explain why something is slow."
@@ -49,7 +48,7 @@ def main():
                 old.add("you", said)
                 old.add("thread", f"{9000 + number}")
                 old.add("memory", result)
-            new = handoff.create(old, lambda who, said: None)
+            new = fresh_session.create(old, lambda who, said: None)
             text = new.handoff()
             print(f"===== {name}")
             if "couldn't write a summary" in text:
@@ -61,8 +60,8 @@ def main():
                 lost += not kept
                 print(f"{'kept' if kept else 'LOST'}  {what}")
             for _, correction, wanted, unwanted in (item for item in CORRECTIONS if item[0] == name):
-                print(f"-- correction: {correction}\n{handoff.correct(new, correction, lambda who, said: None)}")
-                draft = str(handoff.load(new)["draft"])
+                print(f"-- correction: {correction}\n{fresh_session.correct(new, correction, lambda who, said: None)}")
+                draft = str(fresh_session.load(new)["draft"])
                 for pattern, want in [(p, True) for p in wanted] + [(p, False) for p in unwanted]:
                     right = bool(re.search(pattern, draft, re.IGNORECASE)) == want
                     lost += not right

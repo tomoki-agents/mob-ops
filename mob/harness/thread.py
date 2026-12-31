@@ -28,7 +28,8 @@ def last_number(folder):
 
 
 class Thread:
-    def __init__(self, folder):
+    def __init__(self, folder, reports=None):
+        self.reports = reports
         self.id = f"{last_number(folder) + 1:04d}"
         self.path = folder / self.id
         self.path.mkdir()
@@ -42,6 +43,14 @@ class Thread:
 
     def save_facts(self, facts):
         (self.path / "facts.json").write_text(json.dumps(facts, indent=2) + "\n", encoding="utf-8")
+
+    def save_report(self, text):
+        """Write one new file in reports/ and return its name."""
+        self.reports.mkdir(exist_ok=True)
+        target = self.reports / f"{self.id}.md"
+        with open(target, "x", encoding="utf-8") as handle:  # "x" refuses to overwrite.
+            handle.write(text)
+        return target.name
 
     def note(self, goal, decisions, next_step):
         """Rewrite the note: it says what is true now."""

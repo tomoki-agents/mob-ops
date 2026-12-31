@@ -119,6 +119,20 @@ You <-> Navigator
 - **Two rounds at most** between the Driver and the Critic. Then the Navigator asks you.
 - **Save after every step.** After a restart, a job resumes where it stopped.
 
+**Built in layers**
+
+```text
+harness         Ollama, tmux, files; later the NAS
+   |  plugs in through ports
+   v
+orchestration   who does what, in which order
+   |
+   v
+domain          the rules: modes, forms, checks
+```
+
+Skills plug in too, and know nothing about the mob. The inner layers cannot open a file or run a program, so a new model or the NAS means one new plug, not new rules. This is a light version of hexagonal design and DDD: small functions, no class for everything.
+
 **Security is a checklist, not a role**
 
 One skill that the Scout and the Critic both use. A separate agent would mostly wait for the same model.

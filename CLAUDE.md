@@ -27,9 +27,10 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 | Folder | Holds |
 |---|---|
 | `mob-ops` | The command |
-| `mob/engine/` | Runs one request: the loop, the model, and its record |
-| `mob/session/` | Your chat over time, and the handoff to a fresh one |
-| `mob/terminal/` | What you see and type: tmux panes, clean-up, and the Coach numbers |
+| `mob/domain/` | The rules: who takes a request, the forms, and the checks. Pure thinking |
+| `mob/orchestration/` | Who does what, and in which order |
+| `mob/ports/` | The plugs: what the mob needs from outside, such as "ask a model" |
+| `mob/harness/` | The real things behind the plugs: Ollama, tmux, files, chats, clean-up |
 | `completions/` | What the Tab key offers in zsh |
 | `docs/` | Design and tool reference |
 | `hooks/` | The check that stops a commit without a conventional message |
@@ -43,7 +44,7 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 
 - Explain things to the user as in [talking-to-you.md](policies/talking-to-you.md): short, high level, plain words.
 - Agree on the design before writing code. Build the smallest step that teaches us something.
-- In `mob/`, `terminal` may use `session`, and `session` may use `engine`, never the other way round.
+- Imports in `mob/` point inwards: `harness` may use `orchestration`, and that may use `domain` and `ports`. Never the other way round. Only `harness` and `skills` may touch files, programs, or the network. Tests check both.
 - Use code where code works. Call the model only for judgment.
 - One Gherkin scenario per branch, at most 5 lines, agreed with the user first. If it needs two, split the work.
 - Merge requests: a short background, then the scenario. `mob-ops --ask "write the merge request"` drafts it.

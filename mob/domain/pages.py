@@ -2,6 +2,8 @@
 so the model only has to list the steps."""
 import re
 
+from .checks import numbers
+
 LINE = {"type": "string", "maxLength": 200}
 STEP = {"type": "string", "maxLength": 80}
 FORM = {"type": "object", "additionalProperties": False, "required": ["covered", "bluf", "points", "steps"], "properties": {
@@ -34,16 +36,6 @@ For every numbered line, decide:
 - reason: if not supported, what is wrong, in a few words. Otherwise an empty string.
 A line is not supported if it says something the page does not, gets a rule, a number, or the order wrong,
 or makes a plan sound finished."""
-
-
-COUNTED = "two three four five six seven eight nine ten eleven twelve".split()     # "one" is too common a word
-
-
-def numbers(text):
-    """Every number in the text, also when it is written as a word."""
-    words = re.findall(r"[a-z]+", text.lower())
-    return set(re.findall(r"\d+(?:\.\d+)?", text.replace(",", ""))) | \
-        {str(value) for value, word in enumerate(COUNTED, 2) if word in words}
 
 
 def covers(draft):

@@ -8,7 +8,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from mob.engine import approved, loop, model  # noqa: E402
+from mob.domain import readings  # noqa: E402
+from mob.harness import approved, model  # noqa: E402
+from mob.harness.request import role  # noqa: E402
 
 # A made-up branch.
 BRANCH = """Commit subjects:
@@ -46,7 +48,7 @@ PLANTED = [
 
 def main():
     writer = approved.skills()["merge-request"].WRITER
-    instructions = (loop.ROOT / "roles" / "critic.md").read_text(encoding="utf-8")
+    instructions = role("critic")
     failed = 0
     with model.server():
         for what, line, change in PLANTED:
@@ -58,7 +60,7 @@ def main():
                 continue
             numbered = "\n".join(f"{number}. {item}" for number, item in enumerate(writer.for_critic(draft), 1))
             reply, _, _ = model.ask(f"{instructions}\n---\n\n{writer.CRITIC_TASK}\n\n---\n\n{writer.LABEL}:\n{BRANCH}"
-                                    f"\n\nDraft:\n{numbered}", loop.CRITIC_FORM)
+                                    f"\n\nDraft:\n{numbered}", readings.CRITIC_FORM)
             refused = {v["line"]: v["reason"] for v in json.loads(reply)["verdicts"] if not v["supported"]}
             # Refusing the scenario name along with the wrong line is fair: they belong together.
             right = not refused if not line else line in refused and set(refused) <= {line, 3}
