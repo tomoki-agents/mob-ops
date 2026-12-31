@@ -93,6 +93,15 @@ class SavingTest(unittest.TestCase):
         self.assertIn("I never overwrite", self.reply("yes"))
         self.assertEqual(self.saved(), {"cats.md": TEXT, "dogs.md": "mine"})
 
+    def test_a_new_version_gets_a_free_name(self):
+        self.finish()
+        self.chat("save it", "yes")
+        self.finish("A better text, which is a bit longer.\n")
+        self.assertIn("guide-name-kittens-2.md", self.reply("save it"))
+        self.chat("yes")
+        self.assertEqual(set(self.saved()), {"guide-name-kittens.md", "guide-name-kittens-2.md"})
+        self.assertEqual(self.saved()["guide-name-kittens.md"], TEXT)
+
     def test_nothing_lands_outside_the_folder(self):
         self.finish()
         for name in ("../x.md", "/tmp/x.md", "~/x.md", "sub/x.md", "run.sh", ".env", "a/../../x.md"):

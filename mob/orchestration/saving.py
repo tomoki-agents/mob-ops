@@ -6,6 +6,19 @@ from ..ports import Files
 ASKING = "waiting for a yes"
 
 
+def free_name(files: Files, name):
+    """The user gave no name, so take the first free one: cats.md, then cats-2.md. The gate still checks it."""
+    base, _, end = name.rpartition(".")
+    for number in range(1, 100):
+        found = name if number == 1 else f"{base}-{number}.{end}"
+        try:
+            if not files.look(found)["exists"]:
+                return found
+        except OSError:
+            break
+    return name
+
+
 def offer(mob, files: Files, name, text):
     """Before the question. Returns (what to tell the user, result). They can say yes only if the result is ASKING."""
     try:

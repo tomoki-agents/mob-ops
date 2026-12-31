@@ -21,6 +21,7 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 - **Big jobs:** code spots them from the user's words and says why. Then the Navigator shows a plan of at most 5 slices. Each "go" does one: the Scout looks, the Driver writes a draft in the chat, and the Critic sends it back if something is serious. The plan survives a close, and "stop" drops it. `/plan` makes anything big, and "just answer" skips it, but never for a change or something critical.
 - **Saving:** "save it" after a finished plan saves the draft as one new file in the [write folder](policies/write-folder.txt), `~/homelab/drafts`. The safety gate checks it, the user says yes, the gate checks again, and code reads the file back. No model is called. Nothing can be edited, moved, or deleted.
 - **Reviews:** the Critic marks each problem as serious or small. Only serious ones send a draft back.
+- **Changing a draft:** after a plan is finished, "make it shorter" and the like go to the Driver, then the Critic. Code decides if a message is a change, and checks that shorter is shorter. The last draft moves along with `/roll`.
 - **Next:** remembering more of a normal chat. Qwen4 as a second reader waits for receipts. See the [roadmap](HANDOFF.md#roadmap).
 
 **Hardware:** Mac Studio, M4 Max, 64GB. The phone will connect over Tailscale.
@@ -52,7 +53,7 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 - One Gherkin scenario per branch, at most 5 lines, agreed with the user first. If it needs two, split the work.
 - Merge requests: a short background, then the scenario. `mob-ops --ask "write the merge request"` drafts it.
 - Commits: Conventional Commits, small, with one short trade-off. Turn on the check once per clone: `git config core.hooksPath hooks`. Never push without asking.
-- After changing a prompt or role file, also run `python3 practice/critic_test.py`, `python3 practice/explain_test.py`, `python3 practice/merge_request_test.py`, `python3 practice/chat_test.py`, `python3 practice/follow_up_test.py`, `python3 practice/plan_test.py`, `python3 practice/draft_review_test.py`, and `python3 practice/handoff_test.py` with the real model.
+- After changing a prompt or role file, also run `python3 practice/critic_test.py`, `python3 practice/explain_test.py`, `python3 practice/merge_request_test.py`, `python3 practice/chat_test.py`, `python3 practice/follow_up_test.py`, `python3 practice/plan_test.py`, `python3 practice/draft_review_test.py`, `python3 practice/change_test.py`, and `python3 practice/handoff_test.py` with the real model.
 - Test with made-up files in temporary folders, never the real NAS.
 - Run the tests: `python3 -m unittest discover -s tests`
 - `tests/test_strict_rules.py` holds the guardrails: which files may run programs, write, delete, or use the network, and what happens when the model answers nonsense. Loosen a list there only when the user agrees.

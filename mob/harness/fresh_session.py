@@ -78,6 +78,8 @@ def create(session, show):
             "corrections": []}
     new.create()
     save(new, plan)
+    if session.draft():     # The last draft moves along, so it can still be changed and saved.
+        new.add("draft", json.dumps(session.draft(), ensure_ascii=False))
     for line in session.memories():
         new.add("memory", line)
     new.add("mob", handoff.game_plan(plan))

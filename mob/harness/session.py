@@ -5,7 +5,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from ..domain import gate, plan, size
+from ..domain import edit, gate, plan, size
 from ..orchestration import job as jobs
 from ..orchestration import saving
 from ..orchestration.handoff import NOTHING
@@ -104,6 +104,18 @@ class Session:
         saved = [entry["text"] for entry in self.history() if entry["who"] == "draft"]
         return json.loads(saved[-1]) if saved else None
 
+    def keep_draft(self, job):
+        """Remember a finished draft with all it was made from, so it can still be changed."""
+        kept = {name: job[name] for name in ("request", "goal", "found", "corrections", "unknown")}
+        self.add("draft", json.dumps({**kept, "text": job["draft"] + "\n"}, ensure_ascii=False))
+
+    def draft_is_fresh(self):
+        """True if nothing else was talked about since the draft. Saving it doesn't count."""
+        after = []
+        for entry in self.history():
+            after = [] if entry["who"] == "draft" else after + [entry]
+        return not any(entry["who"] == "memory" and not entry["text"].startswith("Asked: Save the draft.") for entry in after)
+
     def offer_is_open(self):
         return self.waiting() == ("roll", "offered")
 
@@ -179,6 +191,8 @@ def chat(session, leave, close, move):
             pass
         elif question and session.job() and reply_to_job(session, question):
             pass
+        elif question and reply_with_a_change(session, question):
+            pass
         elif question:
             if not (session.waiting() or ("",))[0] == "plan" or not reply_to_plan(session, question):
                 answer(session, question)
@@ -231,6 +245,9 @@ def reply_to_plan(session, reply):
     return True
 
 
+KEEP = "To change the draft, just tell me how. To keep it as a file, say \"save it\"."
+
+
 def ask_for_go(job):
     text = f"Say \"go\" to start slice {job['step'] + 1}, tell me what to change, or say \"stop\"."
     return text if job["firm"] or job["step"] else f"{text}\nFor a quick answer without the plan, say \"just answer\"."
@@ -279,9 +296,9 @@ def reply_to_job(session, reply):
     session.save_job(job)
     finished = not session.job()
     if finished and job["draft"]:
-        session.add("draft", json.dumps({"goal": job["goal"], "text": job["draft"] + "\n"}, ensure_ascii=False))
+        session.keep_draft(job)
     tell(session, ask_for_go(job) if not finished else "That was the last slice, so the plan is finished."
-         + (" To keep the draft as a file, say \"save it\"." if job["draft"] else ""))
+         + ("\n" + KEEP if job["draft"] else ""))
     return True
 
 
@@ -307,12 +324,42 @@ def reply_about_saving(session, reply):
     elif not draft:
         tell(session, "There's no finished draft to save. Ask me to write something first, such as: write a guide to naming cats")
     else:
-        name = gate.tidy(name) if name else gate.name_for(draft["goal"])
+        name = gate.tidy(name) if name else saving.free_name(drafts, gate.name_for(draft["goal"]))
         asked = {"name": name, "text": draft["text"]}
         message, result = at_the_gate(session, reply, saving.offer, asked)
         tell(session, message)
         if result == saving.ASKING:
             session.add("save", json.dumps(asked, ensure_ascii=False))
+    return True
+
+
+def reply_with_a_change(session, reply):
+    """Handle "make it shorter" about a finished draft. Returns False if this is about something else."""
+    draft = session.draft()
+    if not draft or session.job() or not edit.wanted(reply, session.draft_is_fresh()):
+        return False
+    session.add("you", reply)
+    job = {"request": draft["goal"], "found": [], "corrections": [], "unknown": [], **draft, "draft": draft["text"].strip()}
+    results = []
+
+    def work(mob):
+        def run():
+            results.append(jobs.change_draft(mob, job, reply))
+            return results[0]
+        return mob.guard(reply, run)
+    try:
+        message, mob = request.work(session.home, work, progress, lambda number: session.add("thread", number))
+        if mob.memory:
+            session.add("memory", mob.memory)
+    except KeyboardInterrupt:
+        message = "Stopped. The draft is as it was."
+    except (thread.Busy, model.ModelError) as exc:
+        message = f"{exc} The draft is as it was."
+    print()
+    tell(session, message)
+    if results:     # Only a change that was finished counts. Otherwise the old draft stays the last one.
+        session.keep_draft(job)
+        tell(session, KEEP)
     return True
 
 

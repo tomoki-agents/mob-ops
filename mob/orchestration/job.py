@@ -2,6 +2,7 @@
 A job is a plain dict, so it can be saved after every step: request, goal, slices, step, found, draft, unknown,
 corrections, firm (the plan can't be skipped), and change (it would change something)."""
 from ..domain import chat, draft, plan
+from ..domain import edit as edits
 from ..domain.forms import OutOfScope
 from ..domain.size import CHANGES
 
@@ -77,14 +78,14 @@ def look(mob, job, item):
     return text, result
 
 
-def drafted(mob, job, item, problems=()):
+def drafted(mob, job, item, problems=(), check=lambda text: [], task=draft.TASK, fix="Fix this in the draft, and keep the rest:"):
     """Have the Driver write, and code check it. Returns the draft, or None after two that were refused."""
     given = draft.given(job, item)
     for attempt in (1, 2):
         if problems:
-            given += "\n\nFix this in the draft, and keep the rest:\n" + "\n".join(f"- {problem}" for problem in problems)
-        made, seconds = mob.ask("driver", draft.TASK, given, draft.FORM)
-        problems = draft.check(made)
+            given += f"\n\n{fix}\n" + "\n".join(f"- {problem}" for problem in problems)
+        made, seconds = mob.ask("driver", task, given, draft.FORM)
+        problems = draft.check(made) + check(made["text"])
         if not problems:
             mob.show("DRIVER", f"wrote a draft  ({seconds}s)")
             return {"text": chat.clean(made["text"]), "unknown": [chat.clean(line) for line in made["unknown"] if line.strip()]}
@@ -116,6 +117,24 @@ def review(mob, job, item):
         return "The Critic found no serious problems in the draft above." + draft.small(optional), "answered"
     lines = ["The Critic found this, and the Driver fixed the draft:"] + [f"- {text}" for text in fixed] + ["", ""] if fixed else []
     return "\n".join(lines) + draft.show(job["draft"], job["unknown"], serious, optional), "answered"
+
+
+def change_draft(mob, job, wish):
+    """Change a finished draft the way the user asked, and have the Critic read it again. Returns (message, result)."""
+    item = {"owner": plan.DRIVER, "does": edits.order(wish)}
+    before = job["draft"]
+    job["corrections"].append(wish)
+    mob.thread.log("code", "change the draft", wish=wish)
+    mob.show("NAVIGATOR", "Asking the Driver to change the draft, then the Critic to check it")
+    made = drafted(mob, job, item, check=lambda text: edits.check(wish, before, text),
+                   task=draft.CHANGE_TASK, fix="Your last try was refused. Make the change again, and fix this:")
+    if not made:
+        raise mob.stop("The Driver couldn't make that change in a way that passes my checks. The draft is as it was.")
+    job.update(draft=made["text"], unknown=made["unknown"])
+    shown = draft.show(job["draft"], job["unknown"])
+    text, result = review(mob, job, {**item, "owner": plan.CRITIC})
+    mob.memory = f"Asked: Change the draft: {wish} Answer: Changed the draft about: {job['goal']}"
+    return text if draft.NOTE in text else f"{shown}\n\n{text}", result
 
 
 def judged(mob, job, item):

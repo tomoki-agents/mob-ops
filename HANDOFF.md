@@ -55,7 +55,8 @@ One branch and one PR per slice, straight into `main`. The scenarios are proposa
 | 6 | Done: a big job starts with a game plan of at most 5 slices. Each "go" does one, with drafts in the chat | You and the Navigator agree on the scope before any work |
 | 7 | Done: "save it" saves a finished draft as a new file, after the safety gate and your yes | The first real change, and the smallest one |
 | 8 | Done: the Critic marks problems as serious or small, and the activity pane shows what code refused. Qwen4 waits for receipts | A test came first: Qwen4 found nothing serious that Gemma missed |
-| 9 | Remember more of a normal chat, and suggest `/roll` when it gets full | It now knows only the last 3 requests |
+| 9 | Done: a finished draft can still be changed in plain words, and the new version saved | Without it, "make it shorter" knew nothing about the draft |
+| 10 | Remember more of a normal chat, and suggest `/roll` when it gets full | It now knows only the last 3 requests |
 
 The full plan for the modes and roles is in [the design](docs/design.md#how-the-orchestration-works).
 
@@ -74,6 +75,7 @@ Gemma 4, 2026-12-30. Run the scripts in `practice/` to compare.
 | A big job is spotted | 0 model calls. No false alarm in 104 older requests |
 | A game plan (`plan_test.py`) | 8 of 8, 1 model call, about 800 tokens |
 | Saving a draft | 0 model calls |
+| Changing a draft (`change_test.py`) | 8 of 8, 2 model calls, about 1,500 tokens |
 | Serious mistakes in a draft (`draft_review_test.py`) | 20 of 20, no false alarm on 4 clean drafts |
 | Two simple questions in one message | 1 model call, about 1,400 tokens |
 | Picks the right job (`follow_up_test.py`) | 82 of 83 |
@@ -124,8 +126,8 @@ Four skills, and all of them only read: Mac check-up, files, explain, and merge 
 
 ## Known rough edges
 
-- Only a finished, reviewed draft can be saved, and only as a new file. After the plan is finished, "make it shorter" is a normal question that doesn't know the draft.
-- After `/roll`, the last draft stays in the old session.
+- Only a finished, reviewed draft can be saved, and only as a new file. A changed draft gets a new name, such as cats-2.md.
+- After another topic, a change must name the draft: "make the guide shorter". Only the last draft can be changed.
 - A search in a plan passes on only the 2 best files, and the start of each. "Summarize all my docs" covers just those.
 - Big jobs are spotted by English words in [size.py](mob/domain/size.py). An unusual wording can slip through. The safety gate does not rely on it.
 - Counting files (more than 5) waits for the first job that works on several files. The Scout reads one file per request.
