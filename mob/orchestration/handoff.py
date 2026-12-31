@@ -7,6 +7,7 @@ from ..domain.routing import topics
 
 NOTHING = "Nothing planned. Tell me what you'd like to look at."
 MOST = 30       # requests given to the model; older ones are in the previous handoff
+ROOM = 16000    # and at most this many characters of them, so the model sees all of it
 ITEMS = {"type": "array", "items": SHORT, "maxItems": 5}
 FORM = form(doing=SHORT, wants=ITEMS, known=ITEMS, open=ITEMS, next=SHORT)
 
@@ -38,7 +39,14 @@ def transcript(session):
             lines.append(f"User: {said}")
         elif entry["who"] == "memory":
             lines.append(f"Result: {entry['text']}")
-    return lines[-2 * MOST:]
+    lines = lines[-2 * MOST:]
+    while len(lines) > 2 and size(lines) > ROOM:
+        lines = lines[1:]
+    return lines
+
+
+def size(lines):
+    return sum(len(line) for line in lines)
 
 
 def summarize(mob, given):
