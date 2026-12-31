@@ -25,10 +25,11 @@ The Navigator just talks, and delegates only when it must. The user wants no blo
 flowchart TD
     you["You"] --> nav["Navigator: can I answer this myself?"]
     nav -->|yes| answer["You get an answer, in one model call"]
-    nav -->|needs facts| scout["Scout uses a read-only tool"]
-    nav -->|needs a change| driver["Driver acts, after your yes"]
-    scout --> critic["Critic checks, if a mistake would matter"]
-    critic --> answer
+    nav -->|only needs a look| scout["Quick: the Scout looks it up"]
+    scout --> answer
+    nav -->|needs a change| plan["Mob: a game plan, and you say go"]
+    plan --> work["Driver drafts, Critic reviews"]
+    work --> yes["You approve, and code makes the change"]
 ```
 
 **Rules that keep it lean**
@@ -47,12 +48,16 @@ One branch and one PR per slice, straight into `main`. The scenarios are proposa
 |---|---|---|
 | 1 | Done: the Navigator answers normal questions itself, in one call | Faster, and the base for the rest |
 | 2 | It hands the Mac check to the Scout as a tool | First real delegation. Replaces a skill |
-| 3 | Explain any file in approved folders, not only this project's pages | The user likes `explain` and its main-point-first layout, so widen it |
-| 4 | The Critic checks only when a mistake would matter | Fewer calls for simple questions |
+| 3 | The Scout can find and read files in approved folders | Covers "where is that file?" and lets `explain` work on any page. Never passwords or keys |
+| 4 | Code picks quick or mob, and the Critic checks only when a mistake would matter | Fewer calls for simple questions, and the base for the mob |
 | 5 | Remember more of a normal chat, and suggest `/roll` when it gets full | It now knows only the last 3 requests |
-| 6 | First change: file a made-up receipt into a test folder, after a yes | The Driver's first real job. Needs the safety gate first: code checks the folder, how much changes, and whether it can be undone |
+| 6 | A game plan: the Scout reports risks, the Navigator proposes, and you say go or modify it | You and the Navigator agree on the scope before any work |
+| 7 | First change: the Driver drafts, the Critic reviews, the safety gate checks, and you say yes | Start with a document in a test folder |
+| 8 | Deep mode: Qwen4 reviews alone when something critical is touched | A second opinion where a mistake would hurt |
 
-**Later:** real receipts and the NAS, a phone chat page over Tailscale, a morning homelab note, Reolink cameras, Qwen4 as a second reader for money and risky changes (each answers alone and code compares; they do not chat), Coach suggestions, and `--roll`.
+The full plan for the modes and roles is in [the design](docs/design.md#how-the-orchestration-works).
+
+**Later:** real receipts and the NAS, a phone chat page over Tailscale, a morning homelab note, Reolink cameras, Gmail and Calendar (read-only), Coach suggestions, and `--roll`.
 
 ## Numbers to beat
 
