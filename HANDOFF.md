@@ -99,6 +99,7 @@ Three skills, and all of them only read: Mac check-up, explain, and merge reques
 - **A double quote inside an answer cuts it off,** because answers travel inside a form. The prompt now asks for single quotes.
 - **Running the `practice/` checks at the same time needs one shared `ollama serve`.** Otherwise the first to finish stops the server for the rest.
 - **Prompt fixes can backfire.** Rerun the real-model checks listed in [CLAUDE.md](CLAUDE.md) after changing one. If rewording only moves the mistakes around, change the structure instead.
+- **Every line a model writes needs a check.** Random bad answers in `tests/test_strict_rules.py` found one line that nothing checked.
 - **Models invent proof as well as facts.** Let code check every number, and do all counting and copying.
 - **The Critic misses things too.** It uses the same model as the Scout, so it can share its blind spots.
 - **Tests must use their own tmux socket.** An early version closed the user's real sessions.

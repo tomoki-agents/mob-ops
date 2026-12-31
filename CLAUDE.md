@@ -51,3 +51,4 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 - After changing a prompt or role file, also run `python3 practice/critic_test.py`, `python3 practice/explain_test.py`, `python3 practice/merge_request_test.py`, `python3 practice/chat_test.py`, `python3 practice/follow_up_test.py`, and `python3 practice/handoff_test.py` with the real model.
 - Test with made-up files in temporary folders, never the real NAS.
 - Run the tests: `python3 -m unittest discover -s tests`
+- `tests/test_strict_rules.py` holds the guardrails: which files may run programs, write, delete, or use the network, and what happens when the model answers nonsense. Loosen a list there only when the user agrees.

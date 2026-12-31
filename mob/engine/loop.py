@@ -219,6 +219,7 @@ class Mob:
         return message
 
     def steps(self, request, early, note):
+        asked = f"{note}\n{request}"
         given = chat.given(f"{BEFORE}\n{note}\n\n" if note else "", request)
         plan, seconds = self.ask("navigator", navigator_task(self.skills), given, navigator_form(self.skills))
         if note:
@@ -249,9 +250,10 @@ class Mob:
 
         text = "\n".join(lines)
         self.memory = f"Asked: {request} Looked at: {', '.join(checks)}. Answer: {lines[0]}"
-        if plan["cannot"]:
-            self.memory += f" Could not do: {plan['cannot']}"
-            text += f"\n\n{plan['cannot']}"
+        cannot = honest(chat.clean(plan["cannot"]), f"{asked}\n{text}")
+        if cannot:
+            self.memory += f" Could not do: {cannot}"
+            text += f"\n\n{cannot}"
         report = self.save_report(request, text, extra)
         self.thread.note(request, [plan_line, decision, f"Report: {report}"], "Done.")
         if "```mermaid" in extra:
@@ -266,6 +268,10 @@ class Mob:
     def reply(self, request, kind, answer, seconds):
         """The Navigator's own words, from what the model knows. Code marks an answer as not checked."""
         answer = chat.clean(answer) or "I don't have an answer to that."
+        if chat.claims_an_action(answer):
+            self.thread.log("code", "false claim", text=answer)
+            self.show("CODE", "it said it did something, which it can't")
+            answer += f"\n\n{chat.NOTHING_DONE}"
         self.memory = f"Asked: {request} Answer: {chat.short(answer)}"
         self.thread.note(request, ["The Navigator replied by itself."], "Nothing. Waiting for the user.")
         if kind == "cannot":
@@ -359,6 +365,12 @@ class Mob:
 
 
 numbers = pages.numbers
+
+
+def honest(cannot, known):
+    """The Critic never sees this line, so code replaces it if it has an invented number or a false claim."""
+    made_up = numbers(cannot) - numbers(known) or chat.claims_an_action(cannot)
+    return "There's a part of this I can't do yet." if made_up else cannot
 
 
 def check_draft(draft, facts, words):

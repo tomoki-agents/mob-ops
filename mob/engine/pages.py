@@ -36,8 +36,14 @@ A line is not supported if it says something the page does not, gets a rule, a n
 or makes a plan sound finished."""
 
 
+COUNTED = "two three four five six seven eight nine ten eleven twelve".split()     # "one" is too common a word
+
+
 def numbers(text):
-    return set(re.findall(r"\d+(?:\.\d+)?", text.replace(",", "")))
+    """Every number in the text, also when it is written as a word."""
+    words = re.findall(r"[a-z]+", text.lower())
+    return set(re.findall(r"\d+(?:\.\d+)?", text.replace(",", ""))) | \
+        {str(value) for value, word in enumerate(COUNTED, 2) if word in words}
 
 
 def covers(draft):
