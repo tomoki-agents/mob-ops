@@ -199,7 +199,7 @@ class BadModelTest(unittest.TestCase):
                 self.assertFalse(checks.claims_an_action(text))
         for kind in ("answer", "cannot"):
             plan = {"meaning": "", "same": False, "next": kind, "checks": [], "more": [], "cannot": "", "answer": "I've deleted it."}
-            self.assertIn(chat.NOTHING_DONE, self.run_mob(lambda prompt, form: (json.dumps(plan), 1, 1), "delete it"))
+            self.assertIn(chat.NOTHING_DONE, self.run_mob(lambda prompt, form: (json.dumps(plan), 1, 1), "is it gone?"))
 
     def test_the_part_it_cannot_do_is_checked_too(self):
         for text in ("You have 12345 GB free.", "I've deleted the rest."):

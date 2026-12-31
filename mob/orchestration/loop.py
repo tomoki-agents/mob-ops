@@ -4,7 +4,7 @@ import json
 import time
 from typing import Dict
 
-from ..domain import chat, found, pages
+from ..domain import chat, found, pages, size
 from ..domain.checks import check_draft, claims_an_action, honest
 from ..domain.forms import OutOfScope, fit
 from ..domain.readings import CRITIC_FORM, critic_task, in_short, only_facts, plain, scout_form, scout_task
@@ -23,6 +23,7 @@ class Mob:
         self.thread, self.model, self.role, self.skills, self.show = thread, ask, role, skills, show
         self.calls, self.tokens, self.seen = 0, 0, set()
         self.looked = ""        # which files a search found, for the chat note
+        self.big = None         # set if the request needs a plan first
         self.memory = None      # one line about this request, for the chat note
 
     def ask(self, role, task, given, shape):
@@ -55,9 +56,14 @@ class Mob:
         """Return the message for the user. The note says what the chat was about so far."""
         started = time.time()
         self.thread.log("user", "asked", text=request)
-        early = {name: skill.look() for name, skill in self.skills.items() if skill.LOOK_FIRST}
+        request, wish = size.wished(request)
+        big = size.judge(request, wish)
         try:
-            message, result = self.steps(request, early, note)
+            if big.reasons:
+                message, result = self.needs_a_plan(request, big)
+            else:
+                early = {name: skill.look() for name, skill in self.skills.items() if skill.LOOK_FIRST}
+                message, result = self.steps(request, early, note, wish)
         except OutOfScope as exc:
             self.thread.log("code", "blocked", reason=str(exc))
             self.show("BLOCKED", str(exc))
@@ -68,7 +74,15 @@ class Mob:
                         seconds=round(time.time() - started, 2), message=message)
         return message
 
-    def steps(self, request, early, note):
+    def needs_a_plan(self, request, big):
+        """Stop before any work, and say why. Code decided this, so it costs no model call."""
+        self.big = big
+        self.memory = f"Asked: {request} Answer: It is a big job, so it needs a plan first. Nothing was started."
+        self.thread.log("code", "big job", reasons=big.reasons, firm=big.firm)
+        self.thread.note(request, [f"A big job: {', '.join(big.reasons)}."], "Agree on a plan with the user.")
+        return size.message(big), "needs a plan"
+
+    def steps(self, request, early, note, wish=""):
         asked = f"{note}\n{request}" if note else request
         given = chat.given(f"{BEFORE}\n{note}\n\n" if note else "", request)
         plan, seconds = self.ask("navigator", navigator_task(self.skills), given, navigator_form(self.skills))
@@ -76,6 +90,9 @@ class Mob:
         if note:
             # Workers never see the chat, so they need the request spelled out.
             request = plan["meaning"] or request
+            big = size.judge(request, wish)     # "Yes, write it" is only big once it is spelled out.
+            if big.reasons:
+                return self.needs_a_plan(request, big)
         recipe, checks = settle(self.skills, plan, note, said)
         parts, more = [], others(self.skills, plan)
         if recipe in self.skills:
@@ -84,7 +101,9 @@ class Mob:
             if more:  # Each part has its own question, so the words of one don't mix with the other.
                 request = said = plan["meaning"] or request
             parts = [(recipe, checks, request)] if checks else []
-        parts = joined(self.skills, parts + more)[:MOST_PARTS]
+        parts = joined(self.skills, parts + more)
+        if len(parts) > MOST_PARTS:
+            return self.needs_a_plan(said, size.Size([f"it has {len(parts)} separate parts"], True))
         # It sometimes lists every part under "more" and has nothing to say itself.
         silent = recipe in self.skills or (parts and not chat.clean(plan["answer"]))
         own = None if silent else self.reply(request, recipe, plan["answer"], seconds)
