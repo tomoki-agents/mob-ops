@@ -18,7 +18,7 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 - **Not built:** `--roll` (the same as `/roll`, from outside the chat), Coach suggestions, the chat page, and any NAS or camera access.
 - **Tested:** two local models on made-up receipts. See the [results](practice/README.md).
 - **Removed:** the receipt filing code from before the rework. It is in git history, up to commit `19a0f65`.
-- **Next:** step 2 of the [build order](docs/design.md#build-order).
+- **Next:** a leaner Navigator that answers by itself and delegates only when needed. See the [roadmap](HANDOFF.md#roadmap).
 
 **Hardware:** Mac Studio, M4 Max, 64GB. The phone will connect over Tailscale.
 

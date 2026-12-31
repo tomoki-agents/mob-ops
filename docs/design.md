@@ -313,6 +313,8 @@ The model never adds up money, restarts a service, or installs an update.
 
 ## Build order
 
+**The current order is the [roadmap](../HANDOFF.md#roadmap).** This older list shows how we got here.
+
 1. ~~Compare models on practice receipts.~~ Done.
 2. **Now: the Mac check-up.** Everything runs on this Mac and only looks, so we can get the basics right first.
    - ~~One question, all four roles.~~ Built: `mob-ops --ask "question"`.
