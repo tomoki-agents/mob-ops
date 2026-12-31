@@ -11,7 +11,7 @@ STOPPED = {"blocked": "an agent stepped outside its job", "stopped": "it stopped
 RETRIED = {"numbers only": "it couldn't write a summary it trusted",
            "outline only": "it couldn't write a summary it trusted", "handed off, plain": "the handoff summary failed"}
 NAMES = {"checked": "Checked answers", "answered": "Answered from memory",
-         "no recipe": "Not something it can do", "needs a plan": "Big jobs that need a plan", "stopped by user": "Stopped by you",
+         "no recipe": "Not something it can do", "needs a plan": "Plans for big jobs", "stopped by user": "Stopped by you",
          "handed off": "Moved to a fresh session", "blocked": "Blocked", "stopped": "Stopped itself",
          "model error": "Model didn't answer", "unfinished": "Never finished", "numbers only": "Plain numbers only",
          "outline only": "Plain headings only", "handed off, plain": "Moved, without a summary"}

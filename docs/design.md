@@ -109,12 +109,14 @@ You <-> Navigator
 
 | Mode | When | Example |
 |---|---|---|
-| Quick | Only looks | "How much space is on the NAS?" |
-| Mob | Changes something | Write an essay, edit a config |
+| Quick | Only looks, or a short answer | "How much space is on the NAS?" |
+| Mob | Changes something, or is a big job: long writing, many files, or many parts | Write an essay, edit a config |
 | Deep | Touches money or something critical, changes many files, or can't be undone | Receipts, firewall, backups, passwords, Docker on the NAS |
 
 - **The mode can go up, never down.** If the Scout finds a bigger blast radius than expected, code moves the job to Deep and the Navigator tells you.
 - **You agree twice:** to the plan before work starts, and to the exact change before it is made.
+- **A plan has at most 5 slices.** Each has an owner and a way to tell it is done. You say "go" for each one, and can change the rest in between. Code adds a review after the last draft.
+- **The Driver gets the text itself.** In a plan, code reads the page or file and passes it on. A summary in between lost too much.
 - **No middle ground.** If Gemma and Qwen4 disagree, the Navigator shows you both. Splitting the difference on a security problem can leave the hole open.
 - **Two rounds at most** between the Driver and the Critic. Then the Navigator asks you.
 - **Save after every step.** After a restart, a job resumes where it stopped.

@@ -102,7 +102,7 @@ class HandoffTest(unittest.TestCase):
         def run(home, question, show, started, note):
             questions.append(question)
             self.note = note
-            return "done", mock.Mock(memory="Asked: something")
+            return "done", mock.Mock(memory="Asked: something", job=None)
         with mock.patch("builtins.input", side_effect=[*typed, "/close"]), mock.patch.object(request, "run", run), \
                 mock.patch.object(fresh_session, "write", write), contextlib.redirect_stdout(io.StringIO()) as out:
             session.chat(new, None, lambda: None, None)

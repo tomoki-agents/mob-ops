@@ -26,6 +26,8 @@ def ask(question):
     if not question.strip():
         raise session.SessionError(f'Ask something, such as: {session.command()} --ask "how is my Mac doing?"')
     message, mob = request.run(HOME, question.strip(), show)
+    if mob.job:
+        message += f"\n\nTo work on this plan, ask again in a chat, such as: {session.command()} rental"
     print(f"\n{message}\n", flush=True)
     show("", f"thread {mob.thread.id}: {mob.calls} model calls, {mob.tokens} tokens")
 

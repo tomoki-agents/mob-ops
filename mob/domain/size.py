@@ -76,12 +76,3 @@ def judge(request, wish=""):
     if wish == "plan":
         return found._replace(reasons=found.reasons or [WISH])
     return found if found.firm or wish != "answer" else Size([], False)
-
-
-def message(found):
-    *most, last = found.reasons
-    why = "You asked for a plan first." if found.reasons == [WISH] else \
-        f"This is a big job: {', '.join(most) + ', and ' if most else ''}{last}.\nWe should agree on a plan first."
-    cannot = "make plans or change things" if CHANGES in found.reasons else "make plans"
-    text = f"{why} I can't {cannot} yet, so I haven't started anything."
-    return text if found.firm else f"{text}\n\nFor a quick answer without a plan, say: just answer"

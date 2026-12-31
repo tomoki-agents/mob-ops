@@ -130,21 +130,13 @@ class SessionTest(unittest.TestCase):
         def reply(home, question, show, started, note):
             started("0001")
             self.notes.append(note)
-            return f"answer to {question}", mock.Mock(memory=f"Asked: {question}", big=None)
+            return f"answer to {question}", mock.Mock(memory=f"Asked: {question}", job=None)
         with mock.patch("builtins.input", side_effect=[*typed, "/close"]), \
                 mock.patch.object(request, "run", run or reply), contextlib.redirect_stdout(out):
             session.chat(self.session, leave, lambda: None, self.move)
         return out.getvalue(), leave
 
-    def test_just_answer_goes_back_to_the_big_request(self):
-        asked = []
-
-        def run(home, question, show, started, note):
-            started("0001")
-            asked.append(question)
-            return "ok", mock.Mock(memory="m", big=len(asked) == 1)
-        self.chat("write an essay about cats", "just answer", "thanks", run=run)
-        self.assertEqual(asked, ["write an essay about cats", "just answer: write an essay about cats", "thanks"])
+    def test_plan_needs_a_request(self):
         self.assertIn("Put your request after it", self.chat("/plan")[0])
         self.assertEqual(self.chat("/plan tidy my notes")[0].count("answer to /plan tidy my notes"), 1)
 

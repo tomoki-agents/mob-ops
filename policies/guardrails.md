@@ -27,7 +27,7 @@ Only the user approves changes to instructions, and only through GitHub.
 1. Code gives each agent only the tools and inputs in its column. A tool it does not have cannot be called.
 2. Code checks every answer against the role's form. Extra fields or actions are refused.
 3. Only skills in [approved-skills.txt](approved-skills.txt) are loaded. A folder in `skills/` that is not listed never runs.
-4. **The safety gate is code, not an agent.** Before any change it checks the folder, how much changes, and whether it can be undone. Then the user says yes or no. No agent can skip it. Until it is built, the Driver only saves reports.
+4. **The safety gate is code, not an agent.** Before any change it checks the folder, how much changes, and whether it can be undone. Then the user says yes or no. No agent can skip it. Until it is built, the Driver only saves reports and writes drafts in the chat.
 5. **Out of scope means stop.** The action is blocked and recorded, and the Navigator tells the user. It is not retried.
 
 ## Always

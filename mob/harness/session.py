@@ -5,7 +5,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from ..domain import size
+from ..domain import plan, size
+from ..orchestration import job as jobs
 from ..orchestration.handoff import NOTHING
 from . import color, model, request, thread
 
@@ -86,7 +87,16 @@ class Session:
         """What the chat is waiting for, even after a close and resume: an offer, a plan check, or nothing."""
         history = self.history()
         last = history[-1] if history else {"who": ""}
-        return (last["who"], last["text"]) if last["who"] in ("roll", "plan", "big") else None
+        return (last["who"], last["text"]) if last["who"] in ("roll", "plan", "job") else None
+
+    def job(self):
+        """The big job that is still open, saved after every slice, or None."""
+        saved = [entry["text"] for entry in self.history() if entry["who"] == "job"]
+        return json.loads(saved[-1]) if saved and saved[-1] else None
+
+    def save_job(self, job):
+        """Remember where the job is. Without a job, or after its last slice, nothing is open any more."""
+        self.add("job", json.dumps(job, ensure_ascii=False) if job and job["step"] < len(job["slices"]) else "")
 
     def offer_is_open(self):
         return self.waiting() == ("roll", "offered")
@@ -143,7 +153,9 @@ def chat(session, leave, close, move):
         if question == "/leave":
             leave()
         elif question == "/roll":
-            if session.threads():
+            if session.job():
+                say("mob", "A plan is still open. Finish it or say \"stop\" first, so it doesn't get lost.")
+            elif session.threads():
                 roll(session, question, move)
             else:  # Only shown, not saved, so a plan that is waiting for a reply keeps waiting.
                 say("mob", "There's nothing to hand over yet. Ask me something first.")
@@ -157,10 +169,12 @@ def chat(session, leave, close, move):
             print("That's a bit long for me. Try a shorter question.\n")
         elif session.offer_is_open() and question.lower().strip(".! ") in GO | NOT_YET:
             reply_to_offer(session, question, move)
+        elif question and session.job() and reply_to_job(session, question):
+            pass
         elif question:
             if not (session.waiting() or ("",))[0] == "plan" or not reply_to_plan(session, question):
                 answer(session, question)
-            if session.time_to_roll():
+            if session.time_to_roll() and not session.job():    # Both wait for a "go", so never at the same time.
                 offer(session)
 
 
@@ -209,6 +223,57 @@ def reply_to_plan(session, reply):
     return True
 
 
+def ask_for_go(job):
+    text = f"Say \"go\" to start slice {job['step'] + 1}, tell me what to change, or say \"stop\"."
+    return text if job["firm"] or job["step"] else f"{text}\nFor a quick answer without the plan, say \"just answer\"."
+
+
+def reply_to_job(session, reply):
+    """Handle a reply while a plan is open. Returns False if the user just asked something else; the plan stays open."""
+    job, history = session.job(), session.history()
+    fresh = [entry["who"] for entry in history[-2:]] == ["job", "mob"]
+    if size.wished(reply) == ("", "answer"):
+        if job["firm"] or job["step"]:
+            session.add("you", reply)
+            tell(session, "I can't skip the plan for this one, because it changes something, touches something critical, "
+                          "or is already under way.\n" + ask_for_go(job))
+        else:
+            session.save_job(None)
+            answer(session, f"just answer: {job['request']}", said=reply)
+        return True
+    meaning, correction = plan.meant(reply, fresh)
+    if meaning == "aside":
+        return False
+    if meaning == "change" and not correction:
+        session.add("you", reply)
+        session.save_job(job)       # So the next reply counts as the change.
+        tell(session, "What should I change?")
+        return True
+    session.add("you", reply)
+    if meaning == "stop":
+        session.save_job(None)
+        tell(session, "OK, I dropped the plan. Nothing was changed.")
+        return True
+
+    def run(mob):
+        return mob.guard(reply, lambda: jobs.work(mob, job) if meaning == "go" else jobs.change(mob, job, correction))
+    try:
+        message, mob = request.work(session.home, run, progress, lambda number: session.add("thread", number))
+        if mob.memory:
+            session.add("memory", mob.memory)
+    except KeyboardInterrupt:
+        message = "Stopped. Nothing was changed, and the plan is still where it was."
+        job = session.job()
+    except (thread.Busy, model.ModelError) as exc:
+        message, job = str(exc), session.job()
+    print()
+    tell(session, message)
+    session.save_job(job)
+    tell(session, ask_for_go(job) if session.job() else "That was the last slice, so the plan is finished."
+         + (" I can't save files yet, so copy the draft from here if you want to keep it." if job["draft"] else ""))
+    return True
+
+
 def roll(session, said, move):
     """Write the handoff and move to the new session. If that fails, stay in this one."""
     from . import fresh_session  # Here, because it also needs this file.
@@ -238,16 +303,13 @@ def reply_to_offer(session, reply, move):
 
 
 def answer(session, question, said=None):
-    waiting = session.waiting()
-    if waiting and waiting[0] == "big" and size.wished(question) == ("", "answer"):
-        question, said = f"just answer: {waiting[1]}", question     # It means the request that was just called big.
-    note, big = session.note(), None
+    note, job = session.note(), None
     session.add("you", said or question)
     try:
         message, mob = request.run(session.home, question, progress, lambda number: session.add("thread", number), note)
         if mob.memory:
             session.add("memory", mob.memory)
-        big = mob.big and question
+        job = mob.job
     except KeyboardInterrupt:
         message = "Stopped. Nothing was changed."
         print()
@@ -255,5 +317,11 @@ def answer(session, question, said=None):
         message = str(exc)
     print()
     tell(session, message)
-    if big:
-        session.add("big", size.wished(big)[0])
+    if job:
+        if session.job():
+            tell(session, "This takes the place of the plan that was open.")
+        session.save_job(job)
+        tell(session, ask_for_go(job))
+    elif session.job():
+        open_job = session.job()
+        print(color.paint(f"      (Your plan is still open. Say go for slice {open_job['step'] + 1}.)\n", color.QUIET), flush=True)
