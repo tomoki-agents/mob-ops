@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 
 LIST = Path(__file__).resolve().parent.parent.parent / "policies" / "approved-skills.txt"
-NEEDS = ("TITLE", "CHECKS", "MENU", "HINT", "TOPICS", "OFFER", "LOOK_FIRST")
+NEEDS = ("TITLE", "CHECKS", "MENU", "HINT", "TOPICS", "OFFER", "LOOK_FIRST", "ASKS", "WHY")
 READINGS = ("LABELS", "WORDS", "SUBJECTS", "SOURCE", "look")    # for a skill without read() or search()
 
 

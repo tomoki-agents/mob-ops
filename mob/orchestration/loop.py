@@ -8,7 +8,7 @@ from ..domain import chat, found, pages
 from ..domain.checks import check_draft, claims_an_action, honest
 from ..domain.forms import OutOfScope, fit
 from ..domain.readings import CRITIC_FORM, critic_task, in_short, only_facts, plain, scout_form, scout_task
-from ..domain.routing import BEFORE, NO_CAUSE, navigator_form, navigator_task, settle
+from ..domain.routing import BEFORE, HELPER, MOST_PARTS, ITSELF, NO_CAUSE, asking, joined, navigator_form, navigator_task, others, settle
 from ..ports import AskModel, ReadRole, Record, Show, Skill
 
 BUDGET = 6          # model calls per request
@@ -69,7 +69,7 @@ class Mob:
         return message
 
     def steps(self, request, early, note):
-        asked = f"{note}\n{request}"
+        asked = f"{note}\n{request}" if note else request
         given = chat.given(f"{BEFORE}\n{note}\n\n" if note else "", request)
         plan, seconds = self.ask("navigator", navigator_task(self.skills), given, navigator_form(self.skills))
         said = request
@@ -77,43 +77,83 @@ class Mob:
             # Workers never see the chat, so they need the request spelled out.
             request = plan["meaning"] or request
         recipe, checks = settle(self.skills, plan, note, said)
-        skill = self.skills.get(recipe)
-        if recipe not in self.skills:
-            return self.reply(request, recipe, plan["answer"], seconds)
-        if not checks:  # It picked a helper but nothing for it to look at.
-            return self.answer_after_all(request, given)
-        self.show("NAVIGATOR", f"{skill.TITLE}: {', '.join(checks)}  ({seconds}s)")
-
-        plan_line = f"Recipe: {skill.TITLE} ({', '.join(checks)})."
-        self.thread.note(request, [plan_line], "The Scout looks.")
-        if hasattr(skill, "read"):
-            found_page = self.explain_page(skill, recipe, checks[0], skill.read, request)
-            if not found_page:
-                self.show("CODE", "that page doesn't cover it, so this is a normal question")
+        parts, more = [], others(self.skills, plan)
+        if recipe in self.skills:
+            if not checks and all(name == ITSELF for name, _, _ in more):  # It picked a helper but nothing for it to look at.
                 return self.answer_after_all(request, given)
-            lines, decision, result, extra = found_page
-        elif hasattr(skill, "search"):
-            lines, decision, result, extra = self.look_for_files(skill, recipe, checks, request)
-        else:
-            everything = early[recipe] if recipe in early else skill.look()
-            facts = {name: everything[name] for name in checks}
-            self.thread.save_facts(facts)
-            self.thread.log("scout", "tool", tool=f"{recipe}.look", facts=facts)
-            lines, decision, result, extra = self.explain_readings(skill, request, facts, only_facts(said, request))
+            if more:  # Each part has its own question, so the words of one don't mix with the other.
+                request = said = plan["meaning"] or request
+            parts = [(recipe, checks, request)] if checks else []
+        parts = joined(self.skills, parts + more)[:MOST_PARTS]
+        # It sometimes lists every part under "more" and has nothing to say itself.
+        silent = recipe in self.skills or (parts and not chat.clean(plan["answer"]))
+        own = None if silent else self.reply(request, recipe, plan["answer"], seconds)
+        if not parts:
+            return own
+        self.show("NAVIGATOR", asking(self.skills, parts))
+        self.thread.note(asked, [asking(self.skills, parts)], "The Scout looks.")
 
-        text = "\n".join(lines)
-        # Readings stay out of the chat note: they get old, and the model would repeat them instead of looking again.
-        answer = lines[0] if hasattr(skill, "read") else self.looked if hasattr(skill, "search") else in_short(facts)
-        self.memory = f"Asked: {request} Looked at: {', '.join(checks)}. Answer: {answer}"
-        cannot = NO_CAUSE if plan["next"] == "cannot" else honest(chat.clean(plan["cannot"]), f"{asked}\n{text}")
-        if cannot:
+        alone = len(parts) == 1 and not own
+        sections, memories, extras, results = [], [], [], []
+        if own:
+            sections.append(own[0])
+            memories.append(self.memory)
+            results.append(own[1])  # One part came from memory, so the whole answer does not count as checked.
+        for name, checks, question in parts:
+            try:
+                done = name != ITSELF and self.part(name, checks, question, said if alone else question, early)
+            except Stop as exc:
+                if alone:
+                    raise
+                done = [f"I couldn't do this part. {exc}"], "stopped", "", "It stopped."
+            if not done:
+                if name != ITSELF:
+                    self.show("CODE", "that page doesn't cover it, so this is a normal question")
+                if alone:
+                    return self.answer_after_all(request, given)
+                try:
+                    text, result = self.answer_after_all(question, chat.given("", question))
+                except Stop as exc:
+                    text, result, self.memory = f"I couldn't do this part. {exc}", "stopped", f"Asked: {question} It stopped."
+                sections.append(text)
+                memories.append(self.memory)
+                results.append(result)
+                continue
+            lines, result, extra, short = done
+            text = "\n".join(lines)
+            sections.append(text if alone else f"{self.skills[name].TITLE}\n{text}")
+            memories.append(f"Asked: {question} Looked at: {', '.join(checks)}. Answer: {short}")
+            results.append(result)
+            extras.append(extra)
+        text, extra = "\n\n".join(sections), "\n\n".join(filter(None, extras))
+        self.memory = " ".join(memories)
+        cannot = NO_CAUSE if plan["next"] == "cannot" and not own else \
+            honest(chat.clean(plan["cannot"]), f"{asked}\n{text}")
+        if cannot and not (more and HELPER.search(cannot)):  # It may say that another helper is needed. Code already asked it.
             self.memory += f" Could not do: {cannot}"
             text += f"\n\n{cannot}"
-        report = self.save_report(request, text, extra)
-        self.thread.note(request, [plan_line, decision, f"Report: {report}"], "Done.")
+        report = self.save_report(asked.strip() if more else request, text, extra)
+        self.thread.note(request, [asking(self.skills, parts), f"Report: {report}"], "Done.")
         if "```mermaid" in extra:
             text += f"\n\nThere's a diagram of this in report {self.thread.id}."
-        return text, result
+        return text, next((result for result in results if result != "checked"), "checked")
+
+    def part(self, name, checks, request, said, early):
+        """One helper's part. Returns (lines, result, the end of the report, a short version), or None if a page
+        does not cover it. Readings stay out of the short version: they get old, and the model would repeat them."""
+        skill = self.skills[name]
+        if hasattr(skill, "read"):
+            page = self.explain_page(skill, name, checks[0], skill.read, request)
+            return page and (page[0], page[2], page[3], page[0][0])
+        if hasattr(skill, "search"):
+            lines, _, result, extra = self.look_for_files(skill, name, checks, request)
+            return lines, result, extra, self.looked
+        everything = early[name] if name in early else skill.look()
+        facts = {check: everything[check] for check in checks}
+        self.thread.save_facts(facts)
+        self.thread.log("scout", "tool", tool=f"{name}.look", facts=facts)
+        lines, _, result, extra = self.explain_readings(skill, request, facts, only_facts(said, request))
+        return lines, result, extra, in_short(facts)
 
     def answer_after_all(self, request, given):
         """A helper had nothing for this request, so the Navigator is asked again, now without helpers."""

@@ -11,6 +11,8 @@ MOST = 12_000       # characters of changes; the rest is cut, so it fits in the 
 TITLE = "Merge request"
 CHECKS = ("branch",)
 LOOK_FIRST = False
+ASKS = {"branch": "read this branch"}
+WHY = "the draft must match what changed"
 
 # Wording for the Navigator.
 MENU = """drafts a merge request (MR or PR) for the current git branch, and checks its commit messages.

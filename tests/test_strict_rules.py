@@ -174,7 +174,7 @@ class BadModelTest(unittest.TestCase):
         self.assertTrue(all(path.suffix == ".md" for path in (self.home / "reports").glob("*")))
 
     def test_an_invented_number_never_reaches_the_user_even_if_the_critic_agrees(self):
-        plan = {"meaning": "", "same": False, "next": "mac-checkup", "checks": ["disk"], "cannot": "", "answer": ""}
+        plan = {"meaning": "", "same": False, "next": "mac-checkup", "checks": ["disk"], "more": [], "cannot": "", "answer": ""}
         for wrong in ("You have 900 GB free.", "You have five disks."):
             draft = {"headline": wrong, "lines": [{"check": "disk", "text": "You have 874 GB free."}], "missing": ""}
             yes = {"verdicts": [{"line": line, "supported": True, "reason": ""} for line in (1, 2)]}
@@ -198,8 +198,8 @@ class BadModelTest(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertFalse(checks.claims_an_action(text))
         for kind in ("answer", "cannot"):
-            plan = {"meaning": "", "same": False, "next": kind, "checks": [], "cannot": "", "answer": "I've deleted it."}
-            self.assertIn(chat.NOTHING_DONE, self.run_mob(lambda prompt, form: (json.dumps(plan), 1, 1)))
+            plan = {"meaning": "", "same": False, "next": kind, "checks": [], "more": [], "cannot": "", "answer": "I've deleted it."}
+            self.assertIn(chat.NOTHING_DONE, self.run_mob(lambda prompt, form: (json.dumps(plan), 1, 1), "delete it"))
 
     def test_the_part_it_cannot_do_is_checked_too(self):
         for text in ("You have 12345 GB free.", "I've deleted the rest."):

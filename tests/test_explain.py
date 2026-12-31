@@ -12,7 +12,7 @@ from mob.domain import chat, pages  # noqa: E402
 from mob.harness import request, stats, thread, watch  # noqa: E402
 from skills.explain import skill  # noqa: E402
 
-PLAN = {"meaning": "Explain it.", "same": False, "next": "explain", "checks": ["guardrails"], "cannot": "", "answer": ""}
+PLAN = {"meaning": "Explain it.", "same": False, "next": "explain", "checks": ["guardrails"], "more": [], "cannot": "", "answer": ""}
 DRAFT = {"covered": True, "bluf": "Strict rules for every agent.", "points": ["Money is read twice.", "Limits hold."],
          "steps": ["It goes wrong", "It is blocked", "You are told"]}
 PAGE = "# Rules\n\nAt most 3 tries.\n\n```text\n# not a heading\n```\n\n## Always\n"

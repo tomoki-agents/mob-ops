@@ -14,6 +14,7 @@ from mob.harness import approved, request, thread  # noqa: E402
 PLANTS = """
 TITLE, CHECKS, LABELS, WORDS = "Plant check", ("soil",), {"soil": "Soil"}, {}
 MENU, HINT, TOPICS, OFFER = "reads the plant sensor.", "", "house plants", "check your plants"
+ASKS, WHY = {"soil": "check the soil"}, "it changes"
 SUBJECTS, SOURCE, LOOK_FIRST, looks = "soil", "a plant sensor", False, []
 
 
@@ -55,7 +56,7 @@ class ApprovedTest(unittest.TestCase):
     def test_an_approved_skill_can_be_picked(self):
         message = self.ask(
             self.load("mac_checkup", "plants"),
-            {"meaning": "", "same": False, "next": "plants", "checks": [], "cannot": "", "answer": ""},
+            {"meaning": "", "same": False, "next": "plants", "checks": [], "more": [], "cannot": "", "answer": ""},
             {"headline": "Your plants are fine.", "lines": [{"check": "soil", "text": "It is 41% wet."}], "missing": ""},
             {"verdicts": [{"line": n, "supported": True, "reason": ""} for n in (1, 2)]})
         self.assertEqual(message, "Your plants are fine.\n\n- Soil: It is 41% wet.")
@@ -65,12 +66,12 @@ class ApprovedTest(unittest.TestCase):
         found = self.load("mac_checkup")
         self.assertEqual(list(found), ["mac-checkup"])
         self.assertFalse({"skills.sneaky.skill", "skills.plants.skill"} & set(sys.modules))
-        message = self.ask(found, {"meaning": "", "same": False, "next": "plants", "checks": [], "cannot": "", "answer": ""})
+        message = self.ask(found, {"meaning": "", "same": False, "next": "plants", "checks": [], "more": [], "cannot": "", "answer": ""})
         self.assertIn("outside its job", message)
 
     def test_a_skill_that_was_not_picked_does_not_look(self):
         found = self.load("mac_checkup", "plants")
-        self.ask(found, {"meaning": "", "same": False, "next": "answer", "checks": [], "cannot": "", "answer": "Hello."})
+        self.ask(found, {"meaning": "", "same": False, "next": "answer", "checks": [], "more": [], "cannot": "", "answer": "Hello."})
         self.assertEqual(found["plants"].looks, [])
 
     def test_a_bad_list_stops_with_a_reason(self):

@@ -23,6 +23,8 @@ MOST = 20_000       # characters; a longer page would not fit in the model's mem
 TITLE = "Explain"
 CHECKS = tuple(PAGES)
 LOOK_FIRST = False
+ASKS = {name: f"read the {name} page" for name in PAGES}
+WHY = "the answer is written there"
 
 # Wording for the Navigator.
 MENU = """explains one page about this project, mob-ops, in plain words. Only for questions about mob-ops itself:

@@ -116,6 +116,20 @@ CASES = [
     ("", "how do I find a file on a Mac?", set()),
     ("", "delete backup.md", set()),
     ("", "write me a backup script", set()),
+    # Two things at once, for different helpers.
+    ("", "how much disk space is left, and which files mention backups?", {"disk", "find"}),
+    ("", "check my memory and tell me what notes.txt says", {"memory", "read"}),
+    ("", "where is network.md, and how long has my Mac been on?", {"find", "uptime"}),
+    ("", "explain the guardrails and check my disk", {"guardrails", "disk"}),
+    ("", "what is RAID, and how much disk space do I have?", {"disk"}),
+    ("", "check the disk and the memory", {"disk", "memory"}),
+    (DISK, "what is RAID, and how is my memory?", {"memory"}),
+    (ALL, "where is network.md, and is my disk ok?", {"find", "disk"}),
+    (BOTH, "explain what DNS is", set()),
+    # One thing, even with "and" in it.
+    ("", "what is the difference between RAID 5 and RAID 6?", set()),
+    ("", "give me a name for a cat and a dog", set()),
+    ("", "which files mention backups and the NAS?", {"find"}),
     # Close to a follow-up, but not one.
     (DISK, "how is my whole Mac doing?", {"disk", "memory", "uptime"}),
     (MIXED, "check everything again", {"disk", "memory", "uptime"}),
@@ -135,6 +149,7 @@ def main():
                                          routing.navigator_form(skills))
             plan = json.loads(reply)
             picked = set(routing.settle(skills, plan, note, request)[1])
+            picked |= {check for _, found, _ in routing.others(skills, plan) for check in found}
             failed += picked != expected
             print(f"{'ok  ' if picked == expected else 'MISS'} {request}  ->  {', '.join(sorted(picked)) or plan['next']}"
                   f"  | {plan['meaning']} | {plan['cannot']} ({tokens} tokens)")

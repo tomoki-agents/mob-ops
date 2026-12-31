@@ -8,6 +8,9 @@ TITLE = "Mac check-up"
 CHECKS = ("disk", "memory", "uptime")
 LABELS = {"disk": "Disk", "memory": "Memory", "uptime": "Time on"}
 WORDS = {"disk": {"disk", "storage"}, "memory": {"memory", "ram"}}  # Words that belong to one check only.
+ASKS = {"disk": "check the disk", "memory": "check the memory", "uptime": "check how long the Mac has been on"}
+WHY = "that changes all the time"
+NAMES = {**WORDS, "uptime": {"uptime"}}  # For a question that names a check.
 ABOUT = ("my mac", "this mac", "the mac", "my computer")   # For "why is my Mac slow?", which names no check.
 LOOK_FIRST = True   # Look before the model loads, or we would measure our own memory use.
 
