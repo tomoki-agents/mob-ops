@@ -58,7 +58,8 @@ One branch and one PR per slice, straight into `main`. The scenarios are proposa
 | 9 | Done: a finished draft can still be changed in plain words, and the new version saved | Without it, "make it shorter" knew nothing about the draft |
 | 10 | Done: the Navigator remembers older parts of a chat when a question needs them, and offers `/roll` when the chat gets full | Code finds them by the words in the question, so it costs no model call |
 | 11 | Done: "how much space is left on my NAS?" comes straight from code, and shows in the homelab pane | The first look at the NAS. It sees the size only, never a file |
-| 12 | Find and read files on the NAS, only in folders the user approves | Backup plans have many "[fill in]" gaps without it |
+| 12 | Done: "will 2 TB fit?" gets a yes or no, and code does the math | It took 4 model calls, and ended in plain numbers |
+| 13 | Find and read files on the NAS, only in folders the user approves | Backup plans have many "[fill in]" gaps without it |
 
 The full plan for the modes and roles is in [the design](docs/design.md#how-the-orchestration-works).
 
@@ -73,14 +74,14 @@ Gemma 4, 2026-12-30. Run the scripts in `practice/` to compare.
 | Normal question | 1 model call, about 1,100 tokens |
 | "How is my disk?" | 1 model call, about 1,150 tokens (it was 3 calls, about 2,100) |
 | "Where is that file?" | 1 model call. The search is code |
-| "Will a 50 GB game fit?" | 4 model calls, about 2,600 tokens |
+| "Will a 50 GB game fit?" | 1 model call, about 1,400 tokens (it was 4 calls, about 2,600) |
 | A big job is spotted | 0 model calls. No false alarm in 104 older requests |
 | A game plan (`plan_test.py`) | 8 of 8, 1 model call, about 800 tokens |
 | Saving a draft | 0 model calls |
 | Changing a draft (`change_test.py`) | 8 of 8, 2 model calls, about 1,500 tokens |
 | Serious mistakes in a draft (`draft_review_test.py`) | 20 of 20, no false alarm on 4 clean drafts |
 | Two simple questions in one message | 1 model call, about 1,400 tokens |
-| Picks the right job (`follow_up_test.py`) | 91 of 93 |
+| Picks the right job (`follow_up_test.py`) | 94 of 97 |
 | Questions about a long chat (`recall_test.py`) | 16 of 16. With only the last 3 requests it was 4 |
 | Normal questions (`chat_test.py`) | 22 of 22 |
 | Critic, explain, merge request checks | 8 of 8 each |

@@ -4,7 +4,7 @@ import json
 import time
 from typing import Dict
 
-from ..domain import chat, found, pages, size
+from ..domain import chat, found, pages, room, size
 from ..domain import draft as drafts
 from ..domain import plan as plans
 from ..domain.checks import check_draft, claims_an_action, honest
@@ -30,6 +30,7 @@ class Mob:
         self.nothing = False    # True if a search found no file at all
         self.looked = ""        # which files a search found, for the chat note
         self.job = None         # the plan, if the request turned out to be a big job
+        self.asked = ""         # the request with the chat note, to check that a size really came from the user
         self.memory = None      # one line about this request, for the chat note
 
     def ask(self, role, task, given, shape):
@@ -102,7 +103,7 @@ class Mob:
         return f"{plans.why(big)}\n\n{plans.show(self.job)}", "needs a plan"
 
     def steps(self, request, early, note, wish=""):
-        asked = f"{note}\n{request}" if note else request
+        asked = self.asked = f"{note}\n{request}" if note else request
         given = chat.given(f"{BEFORE}\n{note}\n\n" if note else "", request)
         plan, seconds = self.ask("navigator", navigator_task(self.skills), given, navigator_form(self.skills))
         said = typed = request
@@ -191,7 +192,8 @@ class Mob:
         facts = {check: everything[check] for check in checks}
         self.thread.save_facts(facts)
         self.thread.log("scout", "tool", tool=f"{name}.look", facts=facts)
-        lines, _, result, extra = self.explain_readings(skill, request, facts, only_facts(said, request))
+        fits = room.answer(said, request, self.asked, facts, skill)
+        lines, _, result, extra = self.explain_readings(skill, request, facts, only_facts(said, request), fits)
         return lines, result, extra, in_short(facts)
 
     def answer_after_all(self, request, given):
@@ -214,12 +216,14 @@ class Mob:
         self.show("NAVIGATOR", f"answered from memory  ({seconds}s)")
         return f"{answer}\n\n{chat.NOT_CHECKED}", "answered"
 
-    def explain_readings(self, skill, request, facts, simple):
+    def explain_readings(self, skill, request, facts, simple, fits=None):
         """Return (lines for the user, what was decided, result, the end of the report)."""
         readings = "\n".join(f"- {name}: {fact['reading']} [status: {fact['status']}]" for name, fact in facts.items())
         source = f"Readings:\n{readings}"
         extra = "## Readings\n\n" + "\n".join(f"- {name}: {fact['reading']} ({fact['status']})"
                                               for name, fact in facts.items())
+        if fits:
+            return [fits], "Code compared the two sizes.", "checked", extra
         if simple or all(fact["status"] == "unknown" for fact in facts.values()):    # Nothing to think about.
             return plain(facts, skill.LABELS), "The numbers were enough, so code answered.", "checked", extra
         draft = self.trusted_draft(
