@@ -5,10 +5,11 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from ..domain import plan, size
+from ..domain import gate, plan, size
 from ..orchestration import job as jobs
+from ..orchestration import saving
 from ..orchestration.handoff import NOTHING
-from . import color, model, request, thread
+from . import color, drafts, model, request, thread
 
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,29}")
 REMEMBERED = 3  # how many past requests the Navigator is told about
@@ -87,7 +88,7 @@ class Session:
         """What the chat is waiting for, even after a close and resume: an offer, a plan check, or nothing."""
         history = self.history()
         last = history[-1] if history else {"who": ""}
-        return (last["who"], last["text"]) if last["who"] in ("roll", "plan", "job") else None
+        return (last["who"], last["text"]) if last["who"] in ("roll", "plan", "job", "save") else None
 
     def job(self):
         """The big job that is still open, saved after every slice, or None."""
@@ -97,6 +98,11 @@ class Session:
     def save_job(self, job):
         """Remember where the job is. Without a job, or after its last slice, nothing is open any more."""
         self.add("job", json.dumps(job, ensure_ascii=False) if job and job["step"] < len(job["slices"]) else "")
+
+    def draft(self):
+        """The last finished draft, reviewed by the Critic, or None."""
+        saved = [entry["text"] for entry in self.history() if entry["who"] == "draft"]
+        return json.loads(saved[-1]) if saved else None
 
     def offer_is_open(self):
         return self.waiting() == ("roll", "offered")
@@ -169,6 +175,8 @@ def chat(session, leave, close, move):
             print("That's a bit long for me. Try a shorter question.\n")
         elif session.offer_is_open() and question.lower().strip(".! ") in GO | NOT_YET:
             reply_to_offer(session, question, move)
+        elif question and reply_about_saving(session, question):
+            pass
         elif question and session.job() and reply_to_job(session, question):
             pass
         elif question:
@@ -269,8 +277,49 @@ def reply_to_job(session, reply):
     print()
     tell(session, message)
     session.save_job(job)
-    tell(session, ask_for_go(job) if session.job() else "That was the last slice, so the plan is finished."
-         + (" I can't save files yet, so copy the draft from here if you want to keep it." if job["draft"] else ""))
+    finished = not session.job()
+    if finished and job["draft"]:
+        session.add("draft", json.dumps({"goal": job["goal"], "text": job["draft"] + "\n"}, ensure_ascii=False))
+    tell(session, ask_for_go(job) if not finished else "That was the last slice, so the plan is finished."
+         + (" To keep the draft as a file, say \"save it\"." if job["draft"] else ""))
+    return True
+
+
+def reply_about_saving(session, reply):
+    """Handle "save it", and the yes or no after it. Returns False if this is about something else.
+    Only a plain yes right after the question counts, and it is good for that one file."""
+    waiting = session.waiting()
+    plain = reply.lower().strip(".! ")
+    if waiting and waiting[0] == "save" and plain in gate.YES | gate.NO:
+        session.add("you", reply)
+        if plain in gate.NO:
+            tell(session, "OK, I didn't save it. The draft is still here.")
+            return True
+        asked = json.loads(waiting[1])
+        try:
+            message, mob = request.work(session.home, lambda mob: mob.guard(reply, lambda: saving.save(mob, drafts, **asked)),
+                                        progress, lambda number: session.add("thread", number))
+            if mob.memory:
+                session.add("memory", mob.memory)
+        except thread.Busy as exc:
+            message = f"{exc} Nothing was saved."
+        tell(session, message)
+        return True
+    name = gate.asked_to_save(reply)
+    if name is None:
+        return False
+    session.add("you", reply)
+    draft = session.draft()
+    if session.job():
+        tell(session, "The plan isn't finished, so the Critic may not have seen the draft yet.\n" + ask_for_go(session.job()))
+    elif not draft:
+        tell(session, "There's no finished draft to save. Ask me to write something first, such as: write a guide to naming cats")
+    else:
+        name = gate.tidy(name) if name else gate.name_for(draft["goal"])
+        message, open_question = saving.offer(drafts, name, draft["text"])
+        tell(session, message)
+        if open_question:
+            session.add("save", json.dumps({"name": name, "text": draft["text"]}, ensure_ascii=False))
     return True
 
 

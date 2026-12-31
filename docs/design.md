@@ -102,7 +102,7 @@ You <-> Navigator
                 |
                safety gate --> you see the final change: yes?
                 |
-               code makes the change and checks it
+               code makes the change and checks it  (today: one new file in ~/homelab/drafts)
 ```
 
 **The three modes: Quick, Mob, and Deep.** Code picks the mode, not the model.

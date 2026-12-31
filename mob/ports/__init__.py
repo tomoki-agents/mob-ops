@@ -21,6 +21,14 @@ class Record(Protocol):
 
 
 @runtime_checkable
+class Files(Protocol):
+    """The one folder for changes. It can say what is there and make a new file. There is no edit and no delete."""
+
+    def look(self, name: str) -> dict: ...
+    def write(self, name: str, text: str) -> str: ...
+
+
+@runtime_checkable
 class Skill(Protocol):
     """What every skill brings. It also has one of these: look(), to take readings; read(name), to open
     a page; or search(request) with open_file(name), to find files."""

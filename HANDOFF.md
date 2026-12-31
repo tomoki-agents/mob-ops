@@ -1,6 +1,6 @@
 # Handoff: pick up here
 
-**BLUF:** We are building a private home agent on one Mac: you chat with one smart Navigator, and it hands work to others only when needed. It answers by itself in one step. It can ask several helpers at once, and big jobs start with a game plan. Next is its first real change.
+**BLUF:** We are building a private home agent on one Mac: you chat with one smart Navigator, and it hands work to others only when needed. It answers by itself in one step. It can ask several helpers at once, and big jobs start with a game plan. It can save a finished draft as a new file, after a yes. Next is Deep mode.
 
 Written 2026-12-30 for a new Claude Code session. Git and the code win if they disagree with this page.
 
@@ -53,7 +53,7 @@ One branch and one PR per slice, straight into `main`. The scenarios are proposa
 | 4 | Done: the Navigator asks up to three helpers in one message, says who and why, and gives one answer | You can ask for two things at once and follow what the mob is doing |
 | 5 | Done: code decides if a job is big, from action words, critical things, and how many parts. It says why and stops | No model needed, and it can be tested. It can go up, never down |
 | 6 | Done: a big job starts with a game plan of at most 5 slices. Each "go" does one, with drafts in the chat | You and the Navigator agree on the scope before any work |
-| 7 | First change: the Driver drafts, the Critic reviews, the safety gate checks, and you say yes | Start with a document in a test folder |
+| 7 | Done: "save it" saves a finished draft as a new file, after the safety gate and your yes | The first real change, and the smallest one |
 | 8 | Deep mode: Qwen4 reviews alone when something critical is touched | A second opinion where a mistake would hurt |
 | 9 | Remember more of a normal chat, and suggest `/roll` when it gets full | It now knows only the last 3 requests |
 
@@ -73,6 +73,7 @@ Gemma 4, 2026-12-30. Run the scripts in `practice/` to compare.
 | "Will a 50 GB game fit?" | 4 model calls, about 2,600 tokens |
 | A big job is spotted | 0 model calls. No false alarm in 104 older requests |
 | A game plan (`plan_test.py`) | 8 of 8, 1 model call, about 800 tokens |
+| Saving a draft | 0 model calls |
 | Two simple questions in one message | 1 model call, about 1,400 tokens |
 | Picks the right job (`follow_up_test.py`) | 82 of 83 |
 | Normal questions (`chat_test.py`) | 21 of 21 |
@@ -121,10 +122,11 @@ Four skills, and all of them only read: Mac check-up, files, explain, and merge 
 
 ## Known rough edges
 
-- A finished draft is only in the chat. Saving it waits for slice 7.
+- Only a finished, reviewed draft can be saved, and only as a new file. After the plan is finished, "make it shorter" is a normal question that doesn't know the draft.
+- After `/roll`, the last draft stays in the old session.
 - A search in a plan passes on only the 2 best files, and the start of each. "Summarize all my docs" covers just those.
 - The Critic is often stricter than needed about a draft. What is left after one fix goes to the user.
-- Big jobs are spotted by English words in [size.py](mob/domain/size.py). An unusual wording can slip through. Nothing can be changed yet, and the safety gate must not rely on it.
+- Big jobs are spotted by English words in [size.py](mob/domain/size.py). An unusual wording can slip through. The safety gate does not rely on it.
 - Counting files (more than 5) waits for the first job that works on several files. The Scout reads one file per request.
 - A number from your own question, such as the 50 in "will a 50 GB game fit?", counts as invented in the first draft, so it costs one more try.
 - "Where is the talking to you page?" explains the page instead of saying where it is, because `explain` takes questions about mob-ops.

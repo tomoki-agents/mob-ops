@@ -1,0 +1,2 @@
+# The one folder the Driver may save new files in, after your yes. Only the user changes this, through GitHub.
+~/homelab/drafts

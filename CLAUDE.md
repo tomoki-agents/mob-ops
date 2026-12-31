@@ -18,8 +18,9 @@ A home agent you message from your phone. A Navigator runs a small team of agent
 - **Not built:** `--roll` (the same as `/roll`, from outside the chat), Coach suggestions, the chat page, and any NAS or camera access.
 - **Tested:** two local models on made-up receipts. See the [results](practice/README.md).
 - **Removed:** the receipt filing code from before the rework. It is in git history, up to commit `19a0f65`.
-- **Big jobs:** code spots them from the user's words and says why. Then the Navigator shows a plan of at most 5 slices. Each "go" does one: the Scout looks, the Driver writes a draft in the chat, and the Critic has it fixed. Nothing is saved to a file or changed. The plan survives a close, and "stop" drops it. `/plan` makes anything big, and "just answer" skips it, but never for a change or something critical.
-- **Next:** the first real change, with the safety gate. See the [roadmap](HANDOFF.md#roadmap).
+- **Big jobs:** code spots them from the user's words and says why. Then the Navigator shows a plan of at most 5 slices. Each "go" does one: the Scout looks, the Driver writes a draft in the chat, and the Critic has it fixed. The plan survives a close, and "stop" drops it. `/plan` makes anything big, and "just answer" skips it, but never for a change or something critical.
+- **Saving:** "save it" after a finished plan saves the draft as one new file in the [write folder](policies/write-folder.txt), `~/homelab/drafts`. The safety gate checks it, the user says yes, the gate checks again, and code reads the file back. No model is called. Nothing can be edited, moved, or deleted.
+- **Next:** Deep mode, where Qwen4 reviews alone. See the [roadmap](HANDOFF.md#roadmap).
 
 **Hardware:** Mac Studio, M4 Max, 64GB. The phone will connect over Tailscale.
 
