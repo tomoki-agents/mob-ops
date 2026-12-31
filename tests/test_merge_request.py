@@ -13,7 +13,7 @@ from mob.engine import loop, thread  # noqa: E402
 from mob.terminal import watch  # noqa: E402
 from skills.merge_request import skill, writer  # noqa: E402
 
-PLAN = {"meaning": "Write it.", "recipe": "merge-request", "checks": [], "cannot": ""}
+PLAN = {"meaning": "Write it.", "same": False, "next": "merge-request", "checks": [], "cannot": "", "answer": ""}
 DRAFT = {"title": "feat: say hello", "background": "Nobody was greeted.", "scenario": "Saying hello",
          "given": "the program is installed", "when": "I run hello", "then": "it greets me", "and_also": "it stops"}
 

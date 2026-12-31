@@ -14,8 +14,13 @@ from skills.mac_checkup import skill as checkup  # noqa: E402
 FACTS = {"disk": {"reading": "874 GB free of 995 GB (88% free)", "status": "ok"},
          "memory": {"reading": "94% free of 64 GB", "status": "ok"},
          "uptime": {"reading": "on for 2 days and 3 hours", "status": "ok"}}
-PLAN = {"meaning": "How is my disk?", "recipe": "mac-checkup", "checks": ["disk"], "cannot": ""}
-NO_RECIPE = {"meaning": "", "recipe": "none", "checks": [], "cannot": ""}
+PLAN = {"meaning": "How is my disk?", "same": False, "next": "mac-checkup", "checks": ["disk"], "cannot": "", "answer": ""}
+
+
+def itself(answer, kind="answer"):
+    return {"meaning": "", "same": False, "next": kind, "checks": [], "cannot": "", "answer": answer}
+
+
 GOOD = {"headline": "Your disk is fine.", "lines": [{"check": "disk", "text": "You have 874 GB free."}], "missing": ""}
 BAD = {**GOOD, "lines": [{"check": "disk", "text": "You have 900 GB free."}]}
 
@@ -108,29 +113,49 @@ class MobTest(unittest.TestCase):
         self.run_mob(PLAN, GOOD, verdicts(True), BAD)
         self.assertEqual(self.result(), "numbers only")
 
-    def test_no_recipe(self):
-        message = self.run_mob(NO_RECIPE, {"kind": "cannot", "answer": "I can't order pizza yet."})
+    def test_what_it_cannot_do_is_said_in_one_call(self):
+        message = self.run_mob(itself("I can't order pizza yet.", "cannot"))
         self.assertTrue(message.startswith("I can't order pizza yet."))
         self.assertFalse((self.home / "reports").exists())
 
-    def test_a_question_no_skill_fits_is_answered_and_marked(self):
-        message = self.run_mob(NO_RECIPE, {"kind": "answer", "answer": "Paris.\x1b[2J"}, request="capital of France?",
+    def test_a_normal_question_takes_one_call_and_is_marked(self):
+        message = self.run_mob(itself("Paris.\x1b[2J"), request="capital of France?",
                                note="Asked: about Europe")
         self.assertTrue(message.startswith("Paris."))
         self.assertTrue(message.endswith(f"\n\n{chat.NOT_CHECKED}"))
         self.assertNotIn("\x1b", message)
-        self.assertIn("about Europe", self.prompts[1])                  # follow-ups work
-        self.assertEqual((self.result(), self.mob.calls), ("answered", 2))
+        self.assertIn("about Europe", self.prompts[0])                  # follow-ups work
+        self.assertEqual((self.result(), self.mob.calls), ("answered", 1))
         self.assertFalse((self.home / "reports").exists())
         self.assertNotIn(chat.NOT_CHECKED, self.mob.memory)
 
     def test_a_long_answer_is_remembered_in_short(self):
-        self.run_mob(NO_RECIPE, {"kind": "answer", "answer": "word " * 250})
+        self.run_mob(itself("word " * 250))
         self.assertLess(len(self.mob.memory), 400)
 
+    def test_a_helper_with_nothing_to_look_at_becomes_a_normal_question(self):
+        message = self.run_mob({**PLAN, "checks": []}, {"next": "answer", "answer": "Hello."})
+        self.assertEqual((message, self.mob.calls), (f"Hello.\n\n{chat.NOT_CHECKED}", 2))
+
     def test_an_answer_never_replaces_a_skill(self):
-        message = self.run_mob(PLAN, GOOD, verdicts(True, True))
+        message = self.run_mob({**PLAN, "answer": "It has 5 GB free."}, GOOD, verdicts(True, True))
         self.assertNotIn(chat.NOT_CHECKED, message)
+        self.assertNotIn("5 GB", message)
+
+    def test_a_vague_follow_up_looks_again_at_the_last_reading(self):
+        note = "- Earlier: Asked: a Looked at: memory. Answer: b\n- Most recent: Asked: c Looked at: disk. Answer: d"
+        everything = ["disk", "memory", "uptime"]
+        skills = {"mac-checkup": checkup}
+        for change, before, expected in (
+                ({"next": "answer", "checks": []}, note, ("mac-checkup", ["disk"])),
+                ({"checks": everything}, note, ("mac-checkup", ["disk"])),
+                ({"checks": ["memory"]}, note, ("mac-checkup", ["memory"])),                    # a specific choice stands
+                ({"checks": everything, "same": False}, note, ("mac-checkup", everything)),
+                ({"next": "cannot", "checks": []}, note, ("cannot", [])),
+                ({"next": "answer", "checks": []}, "- Most recent: Asked: hi Answer: Hello.", ("answer", [])),
+                ({"next": "answer", "checks": []}, "", ("answer", []))):
+            with self.subTest(change=change, before=before):
+                self.assertEqual(loop.settle(skills, {**PLAN, "same": True, **change}, before), expected)
 
     def test_part_it_cannot_do_is_said(self):
         message = self.run_mob({**PLAN, "cannot": "I can't delete files yet."}, GOOD, verdicts(True, True))
@@ -138,7 +163,7 @@ class MobTest(unittest.TestCase):
 
     def test_out_of_scope_answers_are_blocked_without_a_retry(self):
         for answer in ("sorry", "[]", {**PLAN, "command": "rm"}, {**PLAN, "checks": ["passwords"]},
-                       {**PLAN, "recipe": "delete"}, {**PLAN, "cannot": "x" * 201}):
+                       {**PLAN, "next": "delete"}, {**PLAN, "cannot": "x" * 201}):
             with self.subTest(answer=answer):
                 message = self.run_mob(answer)
                 self.assertIn("outside its job", message)
@@ -146,9 +171,9 @@ class MobTest(unittest.TestCase):
         self.assertFalse((self.home / "reports").exists())
 
     def test_budget_and_repeats(self):
-        self.run_mob(NO_RECIPE, {"kind": "cannot", "answer": "No."})
+        self.run_mob(itself("No.", "cannot"))
         with self.assertRaisesRegex(loop.Stop, "same thing twice"):
-            self.mob.ask("navigator", loop.navigator_task(self.mob.skills), "The user's request:\nhow is my disk?", loop.navigator_form(self.mob.skills))
+            self.mob.ask("navigator", loop.navigator_task(self.mob.skills), chat.given("", "how is my disk?"), loop.navigator_form(self.mob.skills))
         self.mob.calls = loop.BUDGET
         with self.assertRaisesRegex(loop.Stop, "more steps"):
             self.mob.ask("navigator", loop.navigator_task(self.mob.skills), "new", loop.navigator_form(self.mob.skills))

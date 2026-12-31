@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from mob.engine import approved, loop, model  # noqa: E402
+from mob.engine import approved, chat, loop, model  # noqa: E402
 from mob.session import session  # noqa: E402
 
 MAC = "Asked: How is my Mac doing? Looked at: disk, memory, uptime. Answer: Your Mac is performing well."
@@ -36,7 +36,7 @@ HANDED = """# Handoff: rental to rental-2
 
 Recent requests:
 """ + session.format_note([MAC, MEMORY])
-# (chat note, request, the checks it should pick; empty means no recipe)
+# (chat note, request, the checks it should pick; empty means it replies itself)
 CASES = [
     (ALL, "and just the memory?", {"memory"}),
     (ALL, "what about storage?", {"disk"}),
@@ -79,6 +79,26 @@ CASES = [
     (ALL, "give me a recipe for pancakes", set()),
     (DISK, "how does a hard disk work?", set()),
     ("", "explain what a merge request is", set()),
+    # Questions about a reading need a fresh look; questions that only sound like one do not.
+    (DISK, "should I be worried?", {"disk"}),
+    (OTHER, "so am I good?", {"memory"}),
+    (MIXED, "is that too long?", {"uptime"}),
+    (DISK, "will a 50 GB game fit?", {"disk"}),
+    (OTHER, "do I need more of it?", {"memory"}),
+    ("", "am I running out of space?", {"disk"}),
+    ("", "how much ram is free right now?", {"memory"}),
+    ("", "what are the rules for the driver?", {"driver-role"}),
+    ("", "how much RAM does a typical laptop have?", set()),
+    (DISK, "what is an SSD?", set()),
+    (OTHER, "tell me a joke", set()),
+    (ALL, "how do I make my bed faster?", set()),
+    ("", "how do I free up space on a Mac?", set()),
+    ("", "what is a critic in reinforcement learning?", set()),
+    # Close to a follow-up, but not one.
+    (DISK, "how is my whole Mac doing?", {"disk", "memory", "uptime"}),
+    (MIXED, "check everything again", {"disk", "memory", "uptime"}),
+    (DISK, "thanks, that's great", set()),
+    (DISK, "is that a good name for a cat, Luna?", set()),
 ]
 
 
@@ -88,13 +108,13 @@ def main():
     failed = 0
     with model.server():
         for note, request, expected in CASES:
-            given = (f"{loop.BEFORE}\n{note}\n\n" if note else "") + f"The user's request:\n{request}"
+            given = chat.given(f"{loop.BEFORE}\n{note}\n\n" if note else "", request)
             reply, tokens, _ = model.ask(f"{instructions}\n---\n\n{loop.navigator_task(skills)}\n\n---\n\n{given}",
                                          loop.navigator_form(skills))
             plan = json.loads(reply)
-            picked = set(loop.chosen(skills, plan))
+            picked = set(loop.settle(skills, plan, note)[1])
             failed += picked != expected
-            print(f"{'ok  ' if picked == expected else 'MISS'} {request}  ->  {', '.join(sorted(picked)) or 'no recipe'}"
+            print(f"{'ok  ' if picked == expected else 'MISS'} {request}  ->  {', '.join(sorted(picked)) or plan['next']}"
                   f"  | {plan['meaning']} | {plan['cannot']} ({tokens} tokens)")
     print(f"{len(CASES) - failed} of {len(CASES)} understood")
     return 1 if failed else 0

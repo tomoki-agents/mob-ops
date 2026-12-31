@@ -10,9 +10,9 @@
 you type: mob-ops rental
       |
       v
-NAVIGATOR    what do you want, and which checks does it need?
+NAVIGATOR    can I answer this myself, or does it need real data?
       |
-      +-- no skill fits --> answers from memory, marked "not checked"
+      +-- myself --> answers in one call, marked "not checked"
       v
 CODE         reads the real numbers: disk, memory, uptime
       |
@@ -70,7 +70,7 @@ Every step is recorded in `threads/`. The rest of this page is the plan it is gr
 
 | Role | Job | Uses the model? | Can change files? |
 |---|---|---|---|
-| Navigator | Talks to you, picks a recipe, handles surprises | Yes | No |
+| Navigator | Talks to you, answers what it can, hands over the rest | Yes | No |
 | Scout | Reads the item and spots trouble early | Yes | No |
 | Critic | Reads it again without seeing the Scout's answer | Yes | No |
 | Driver | Carries out the approved plan | Rarely: filing is plain code | Yes, in one folder only |
@@ -86,7 +86,9 @@ Plain code runs the loop. The model is called only when something needs judgment
 request
    |
    v
-NAVIGATOR picks a recipe ----- no recipe fits? it answers from memory, marked "not checked"
+NAVIGATOR needs real data? --- no: it answers by itself in the same call, marked "not checked"
+   |
+   | yes: it picks a recipe
    |
    v
 code runs the recipe ---> calls a worker only where the recipe says so

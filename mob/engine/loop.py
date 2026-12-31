@@ -25,18 +25,42 @@ def navigator_form(skills):
     choices = [check for skill in with_choices(skills) for check in skill.CHECKS]
     return form(
         meaning=SHORT,
-        recipe={"type": "string", "enum": [*skills, "none"]},
+        same={"type": "boolean"},
+        next={"type": "string", "enum": ["answer", "cannot", *skills]},
         checks={"type": "array", "items": {"type": "string", "enum": choices}} if choices else
         {"type": "array", "items": {"type": "string"}, "maxItems": 0},
-        cannot=SHORT)
+        cannot=SHORT,
+        answer=chat.ANSWER)
 
 
 def chosen(skills, plan):
-    """The checks to run for this plan, in the skill's own order. Empty if no recipe fits."""
-    skill = skills.get(plan["recipe"])
+    """The checks to run for this plan, in the skill's own order. Empty if the Navigator replies itself."""
+    skill = skills.get(plan["next"])
     if not skill:
         return []
     return [name for name in skill.CHECKS if name in plan["checks"] or len(skill.CHECKS) == 1]
+
+
+def last_looked(skills, note):
+    """The skill and checks of the most recent request in the chat note. Nothing if it was a normal question."""
+    recent = [line for line in note.split("\n") if line.startswith("- Most recent:")]
+    found = re.search(r" Looked at: ([a-z, -]+)\. Answer:", recent[-1]) if recent else None
+    checks = found.group(1).split(", ") if found else []
+    for name, skill in skills.items():
+        if checks and set(checks) <= set(skill.CHECKS):
+            return name, checks
+    return None, []
+
+
+def settle(skills, plan, note):
+    """Return (what is next, checks). For "is that normal?" the model often picks everything, or answers from memory.
+    Then code uses what was looked at last. A specific choice by the model always stands."""
+    checks = chosen(skills, plan)
+    name, before = last_looked(skills, note)
+    vague = not checks or (plan["next"] == name and len(checks) == len(skills[name].CHECKS))
+    if plan["same"] and before and vague and plan["next"] != "cannot":
+        return name, before
+    return plan["next"], checks
 
 
 def scout_form(skill):
@@ -59,26 +83,35 @@ def topics(skills):
 
 
 def navigator_task(skills):
-    recipes = "\n".join(f"- {name}: {skill.MENU}" for name, skill in skills.items())
+    helpers = "\n".join(f"- {name}: {skill.MENU}" for name, skill in skills.items())
     hints = " ".join(skill.HINT for skill in with_choices(skills))
-    return f"""Your task: choose a recipe for the user's request.
+    return f"""Your task: reply to the user's request yourself, or hand it to one helper.
 
-Recipes:
-{recipes}
-- none: use this when no part of the request is about {topics(skills)}.
-  Also for normal conversation: general knowledge, ideas, writing, small talk, and what you can do.
+Reply yourself to normal conversation: general knowledge, explanations, ideas, advice, writing, code, small talk, and
+what you can do. You run on the user's Mac, without the internet.
+
+Hand over only when the request is about {topics(skills)}. You do not know those facts yourself, so never
+answer them from memory or from the conversation. A follow-up about an earlier reading, such as whether it is good or
+enough, also needs a fresh look, so hand it over again. The helpers:
+{helpers}
 
 The conversation so far, if there is one, only helps you understand short follow-ups such as "and the
 memory?". Act on the user's request now, not on earlier ones.
 
+{chat.offers(skills)}
+
 Form:
 - meaning: the request as one full question that makes sense without the conversation. Add nothing else.
-- recipe: the recipe name.
-- checks: only the checks the request needs. {hints}
-  Words like "that", "it", or "again" mean only what the most recent request looked at.
-- cannot: if part of the request needs more than those readings, one short, friendly sentence telling
-  the user which part you can't do yet. This includes changing things and explaining causes, such as why
-  something is slow. If the readings answer the whole request, an empty string."""
+- same: true if the request is about the most recent reading and names nothing else, such as "check that again" or
+  "is that good?". false if it names what it wants, is about something new, or there was no reading.
+- next: "answer" to reply yourself. A helper's name to hand over. "cannot" if it needs live information, such as
+  weather, news, or prices, or needs something to be done or looked at that no helper does.
+- checks: only for a helper, only the checks the request needs. {hints}
+  Words like "that", "it", or "again" mean only what the most recent request looked at. Otherwise an empty list.
+- cannot: only for a helper. If part of the request needs more than its readings, one short, friendly sentence
+  telling the user which part you can't do yet. This includes changing things and explaining causes, such as why
+  something is slow. Otherwise an empty string.
+- answer: for a helper, an empty string. {chat.STYLE}"""
 
 
 def scout_task(skill):
@@ -186,19 +219,17 @@ class Mob:
         return message
 
     def steps(self, request, early, note):
-        given = f"The user's request:\n{request}"
-        if note:
-            given = f"{BEFORE}\n{note}\n\n{given}"
+        given = chat.given(f"{BEFORE}\n{note}\n\n" if note else "", request)
         plan, seconds = self.ask("navigator", navigator_task(self.skills), given, navigator_form(self.skills))
         if note:
             # Workers never see the chat, so they need the request spelled out.
             request = plan["meaning"] or request
-        recipe = plan["recipe"]
+        recipe, checks = settle(self.skills, plan, note)
         skill = self.skills.get(recipe)
-        checks = chosen(self.skills, plan)
-        if not checks:
-            self.show("NAVIGATOR", f"no recipe fits  ({seconds}s)")
-            return self.reply(request, given)
+        if recipe not in self.skills:
+            return self.reply(request, recipe, plan["answer"], seconds)
+        if not checks:  # It picked a helper but nothing for it to look at.
+            return self.answer_after_all(request, given)
         self.show("NAVIGATOR", f"{skill.TITLE}: {', '.join(checks)}  ({seconds}s)")
 
         plan_line = f"Recipe: {skill.TITLE} ({', '.join(checks)})."
@@ -207,7 +238,7 @@ class Mob:
             found = self.explain_page(skill, recipe, checks[0], request)
             if not found:
                 self.show("CODE", "that page doesn't cover it, so this is a normal question")
-                return self.reply(request, given)
+                return self.answer_after_all(request, given)
             lines, decision, result, extra = found
         else:
             everything = early[recipe] if recipe in early else skill.look()
@@ -227,13 +258,17 @@ class Mob:
             text += f"\n\nThere's a diagram of this in report {self.thread.id}."
         return text, result
 
-    def reply(self, request, given):
-        """No skill fits, so the Navigator answers from what the model knows. Code marks it as not checked."""
-        draft, seconds = self.ask("navigator", chat.task(self.skills), chat.given(given), chat.FORM)
-        answer = chat.clean(draft["answer"]) or "I don't have an answer to that."
+    def answer_after_all(self, request, given):
+        """A helper had nothing for this request, so the Navigator is asked again, now without helpers."""
+        draft, seconds = self.ask("navigator", chat.task(self.skills), given, chat.FORM)
+        return self.reply(request, draft["next"], draft["answer"], seconds)
+
+    def reply(self, request, kind, answer, seconds):
+        """The Navigator's own words, from what the model knows. Code marks an answer as not checked."""
+        answer = chat.clean(answer) or "I don't have an answer to that."
         self.memory = f"Asked: {request} Answer: {chat.short(answer)}"
-        self.thread.note(request, ["No recipe fits this request."], "Nothing. Waiting for the user.")
-        if draft["kind"] == "cannot":
+        self.thread.note(request, ["The Navigator replied by itself."], "Nothing. Waiting for the user.")
+        if kind == "cannot":
             self.show("NAVIGATOR", f"can't do this one  ({seconds}s)")
             return answer, "no recipe"
         self.show("NAVIGATOR", f"answered from memory  ({seconds}s)")
