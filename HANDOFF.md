@@ -59,7 +59,7 @@ To settle: what happens if the session is busy, closed, or empty? Add Tab for it
 
 - Short, plain, high level. One question at a time, with a suggested answer.
 - Go slowly. One Gherkin scenario of at most 5 lines per branch, agreed first. Stop after each so the user can try it.
-- Conventional Commits, small, with one short trade-off in the body. Use the same author as the earlier commits; git has no identity set here.
+- Conventional Commits, small, with one short trade-off in the body. `git config core.hooksPath hooks` turns on a check for them. Use the same author as the earlier commits; git has no identity set here.
 - Never push without a yes. Never commit chats, logs, reports, real documents, addresses, or secrets.
 - Test in temporary folders. Do not touch the user's own sessions in `sessions/`.
 
