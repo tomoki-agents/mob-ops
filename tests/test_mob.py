@@ -8,13 +8,14 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from mob.engine import loop, thread  # noqa: E402
+from mob.engine import chat, loop, thread  # noqa: E402
 from skills.mac_checkup import skill as checkup  # noqa: E402
 
 FACTS = {"disk": {"reading": "874 GB free of 995 GB (88% free)", "status": "ok"},
          "memory": {"reading": "94% free of 64 GB", "status": "ok"},
          "uptime": {"reading": "on for 2 days and 3 hours", "status": "ok"}}
 PLAN = {"meaning": "How is my disk?", "recipe": "mac-checkup", "checks": ["disk"], "cannot": ""}
+NO_RECIPE = {"meaning": "", "recipe": "none", "checks": [], "cannot": ""}
 GOOD = {"headline": "Your disk is fine.", "lines": [{"check": "disk", "text": "You have 874 GB free."}], "missing": ""}
 BAD = {**GOOD, "lines": [{"check": "disk", "text": "You have 900 GB free."}]}
 
@@ -108,9 +109,28 @@ class MobTest(unittest.TestCase):
         self.assertEqual(self.result(), "numbers only")
 
     def test_no_recipe(self):
-        message = self.run_mob({"meaning": "", "recipe": "none", "checks": [], "cannot": "I can't order pizza yet."})
+        message = self.run_mob(NO_RECIPE, {"kind": "cannot", "answer": "I can't order pizza yet."})
         self.assertTrue(message.startswith("I can't order pizza yet."))
         self.assertFalse((self.home / "reports").exists())
+
+    def test_a_question_no_skill_fits_is_answered_and_marked(self):
+        message = self.run_mob(NO_RECIPE, {"kind": "answer", "answer": "Paris.\x1b[2J"}, request="capital of France?",
+                               note="Asked: about Europe")
+        self.assertTrue(message.startswith("Paris."))
+        self.assertTrue(message.endswith(f"\n\n{chat.NOT_CHECKED}"))
+        self.assertNotIn("\x1b", message)
+        self.assertIn("about Europe", self.prompts[1])                  # follow-ups work
+        self.assertEqual((self.result(), self.mob.calls), ("answered", 2))
+        self.assertFalse((self.home / "reports").exists())
+        self.assertNotIn(chat.NOT_CHECKED, self.mob.memory)
+
+    def test_a_long_answer_is_remembered_in_short(self):
+        self.run_mob(NO_RECIPE, {"kind": "answer", "answer": "word " * 250})
+        self.assertLess(len(self.mob.memory), 400)
+
+    def test_an_answer_never_replaces_a_skill(self):
+        message = self.run_mob(PLAN, GOOD, verdicts(True, True))
+        self.assertNotIn(chat.NOT_CHECKED, message)
 
     def test_part_it_cannot_do_is_said(self):
         message = self.run_mob({**PLAN, "cannot": "I can't delete files yet."}, GOOD, verdicts(True, True))
@@ -126,7 +146,7 @@ class MobTest(unittest.TestCase):
         self.assertFalse((self.home / "reports").exists())
 
     def test_budget_and_repeats(self):
-        self.run_mob({"meaning": "", "recipe": "none", "checks": [], "cannot": ""})
+        self.run_mob(NO_RECIPE, {"kind": "cannot", "answer": "No."})
         with self.assertRaisesRegex(loop.Stop, "same thing twice"):
             self.mob.ask("navigator", loop.navigator_task(self.mob.skills), "The user's request:\nhow is my disk?", loop.navigator_form(self.mob.skills))
         self.mob.calls = loop.BUDGET

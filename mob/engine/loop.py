@@ -5,7 +5,7 @@ import re
 import time
 from pathlib import Path
 
-from . import approved, pages
+from . import approved, chat, pages
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 BUDGET = 6          # model calls per request
@@ -66,6 +66,7 @@ def navigator_task(skills):
 Recipes:
 {recipes}
 - none: use this when no part of the request is about {topics(skills)}.
+  Also for normal conversation: general knowledge, ideas, writing, small talk, and what you can do.
 
 The conversation so far, if there is one, only helps you understand short follow-ups such as "and the
 memory?". Act on the user's request now, not on earlier ones.
@@ -197,16 +198,17 @@ class Mob:
         checks = chosen(self.skills, plan)
         if not checks:
             self.show("NAVIGATOR", f"no recipe fits  ({seconds}s)")
-            self.memory = f"Asked: {request} Answer: {plan['cannot'] or 'not something I can do yet.'}"
-            self.thread.note(request, ["No recipe fits this request."], "Nothing. Waiting for the user.")
-            offers = " I can also ".join(f"{item.OFFER}." for item in self.skills.values())
-            return plan["cannot"] or f"I can't help with that yet. I can {offers}", "no recipe"
+            return self.reply(request, given)
         self.show("NAVIGATOR", f"{skill.TITLE}: {', '.join(checks)}  ({seconds}s)")
 
         plan_line = f"Recipe: {skill.TITLE} ({', '.join(checks)})."
         self.thread.note(request, [plan_line], "Scout explains it.")
         if hasattr(skill, "read"):
-            lines, decision, result, extra = self.explain_page(skill, recipe, checks[0], request)
+            found = self.explain_page(skill, recipe, checks[0], request)
+            if not found:
+                self.show("CODE", "that page doesn't cover it, so this is a normal question")
+                return self.reply(request, given)
+            lines, decision, result, extra = found
         else:
             everything = early[recipe] if recipe in early else skill.look()
             facts = {name: everything[name] for name in checks}
@@ -224,6 +226,18 @@ class Mob:
         if "```mermaid" in extra:
             text += f"\n\nThere's a diagram of this in report {self.thread.id}."
         return text, result
+
+    def reply(self, request, given):
+        """No skill fits, so the Navigator answers from what the model knows. Code marks it as not checked."""
+        draft, seconds = self.ask("navigator", chat.task(self.skills), chat.given(given), chat.FORM)
+        answer = chat.clean(draft["answer"]) or "I don't have an answer to that."
+        self.memory = f"Asked: {request} Answer: {chat.short(answer)}"
+        self.thread.note(request, ["No recipe fits this request."], "Nothing. Waiting for the user.")
+        if draft["kind"] == "cannot":
+            self.show("NAVIGATOR", f"can't do this one  ({seconds}s)")
+            return answer, "no recipe"
+        self.show("NAVIGATOR", f"answered from memory  ({seconds}s)")
+        return f"{answer}\n\n{chat.NOT_CHECKED}", "answered"
 
     def explain_readings(self, skill, request, facts):
         """Return (lines for the user, what was decided, result, the end of the report)."""
@@ -245,7 +259,8 @@ class Mob:
             "Two drafts were refused, so the user got plain numbers.", "numbers only", extra
 
     def explain_page(self, skill, recipe, name, request):
-        """The same, for a skill that opens a page instead of taking readings. It may bring its own writer."""
+        """The same, for a skill that opens a page instead of taking readings. It may bring its own writer.
+        Returns None if the page does not cover the request."""
         writer = getattr(skill, "WRITER", pages)
         try:
             page = skill.read(name)
@@ -255,6 +270,8 @@ class Mob:
         draft = self.trusted_draft(request, f"{writer.LABEL}:\n{page}", writer.SCOUT_TASK, writer.FORM, writer.CRITIC_TASK,
                                    check=lambda draft: writer.check(draft, page), texts=writer.for_critic)
         source = f"Source: {name}"
+        if draft and not writer.covers(draft):
+            return None
         if draft:
             return writer.show(draft, page), "The Critic and the code checks agree with the draft.", "checked", \
                 f"{writer.extra(draft)}\n\n{source}".strip()
@@ -268,6 +285,8 @@ class Mob:
         for attempt in (1, 2):
             draft, seconds = self.ask("scout", task, given, shape)
             self.show("SCOUT", f"wrote a draft  ({seconds}s)")
+            if draft.get("covered") is False:
+                return draft  # There is nothing to check: the page is not about this.
             problems = check(draft)
             if problems:
                 self.show("CODE", "found a mistake: " + "; ".join(problems))

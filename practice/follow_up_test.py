@@ -73,6 +73,12 @@ CASES = [
     ("", "draft a PR for this branch", {"branch"}),
     ("", "are my commit messages ok?", {"branch"}),
     ("", "push my branch", set()),
+    # Normal questions.
+    ("", "explain what a mixture of experts model is", set()),
+    ("", "what can you do?", set()),
+    (ALL, "give me a recipe for pancakes", set()),
+    (DISK, "how does a hard disk work?", set()),
+    ("", "explain what a merge request is", set()),
 ]
 
 

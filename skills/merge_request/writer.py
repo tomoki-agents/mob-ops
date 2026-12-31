@@ -38,6 +38,10 @@ For every numbered line, decide:
 A line is not supported if it claims something the branch does not do, or gets a name, a command, or a number wrong."""
 
 
+def covers(draft):
+    return True     # a branch always has something to describe
+
+
 def numbers(text):
     return set(re.findall(r"\d+(?:\.\d+)?", text))
 

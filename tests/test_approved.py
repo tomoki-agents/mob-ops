@@ -71,7 +71,8 @@ class ApprovedTest(unittest.TestCase):
 
     def test_a_skill_that_was_not_picked_does_not_look(self):
         found = self.load("mac_checkup", "plants")
-        self.ask(found, {"meaning": "", "recipe": "none", "checks": [], "cannot": ""})
+        self.ask(found, {"meaning": "", "recipe": "none", "checks": [], "cannot": ""},
+                 {"kind": "answer", "answer": "Hello."})
         self.assertEqual(found["plants"].looks, [])
 
     def test_a_bad_list_stops_with_a_reason(self):

@@ -34,7 +34,7 @@ def main():
     with model.server():
         for what, line, text in PLANTED:
             lines = [text if number == line else good for number, good in enumerate(pages.texts(GOOD), 1)]
-            draft = {"bluf": lines[0], "points": lines[1:4], "steps": lines[4:]}
+            draft = {"covered": True, "bluf": lines[0], "points": lines[1:4], "steps": lines[4:]}
             found = pages.check(draft, page)
             if found:
                 failed += not line

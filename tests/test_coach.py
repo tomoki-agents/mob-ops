@@ -48,13 +48,20 @@ class CoachTest(unittest.TestCase):
 - Checked answers: 3
 - Blocked: 1
 
-Tokens: 6,000 in all, or 2,000 for each checked answer
+Tokens: 6,000 in all, or 2,000 for each answer
 
 Worst first:
 - 0004, Dec 20: an agent stepped outside its job (500 tokens)
 - 0003, Dec 20: a draft was refused, so it tried again (1,500 tokens)
 - 0001, Dec 20: nothing went wrong, it just used the most tokens (3,000 tokens)""")
         self.assertEqual(self.files(), before)
+
+    def test_answers_from_memory_are_answers_too(self):
+        self.request("0001", "checked", 1500)
+        self.request("0002", "answered", 500)
+        text = coach.report(self.home, NOW)
+        self.assertIn("- Answered from memory: 1", text)
+        self.assertIn("or 1,000 for each answer", text)
 
     def test_requests_that_were_cleaned_up_still_count(self):
         old = self.request("0001", "stopped", 700, time="2026-12-01T12:00:00Z")
